@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
 import { ArrowLeft, History, Package, Save, SlidersHorizontal } from 'lucide-react'
-import { db } from '../lib/firebase'
-import { api, revalidateStorefront } from '../lib/api'
-import { useDocs, type Doc } from '../lib/hooks'
+import { api, apiList } from '../lib/api'
+import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { errMsg, fmtDate } from '../lib/util'
-import { Badge, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, useToast } from '../components/ui'
+import { Badge, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, useToast } from '../components/ui'
 import { Select } from '../components/Select'
 import { DataTable, type TableColumn } from '../components/DataTable'
 
@@ -27,7 +25,7 @@ const histCols: TableColumn<Movement>[] = [
 /* ============================== list ============================== */
 export default function InventoryPage() {
   const { can } = useAuth()
-  const { data, loading, error } = useDocs<Product>('products')
+  const { data, loading, error } = useList<Product>('/api/admin/products', { limit: 2000 })
   const [onlyLow, setOnlyLow] = useState(false)
 
   const rows = useMemo<Row[]>(() => data.flatMap((p) => p.variants.map((v) => ({ p, v, avail: v.stock - v.reserved }))).filter((r) => !onlyLow || r.avail <= r.p.lowStockThreshold), [data, onlyLow])
@@ -49,6 +47,15 @@ export default function InventoryPage() {
     <div>
       <PageHeader title="Inventory" subtitle="Available = on hand − held by open checkouts. Every change is logged." />
       {error && <ErrorBox message={error} />}
+      {!loading && (() => {
+        const all = data.flatMap((p) => p.variants.map((v) => ({ p, avail: v.stock - v.reserved, held: v.reserved })))
+        return <StatStrip stats={[
+          { label: 'Units available', value: all.reduce((n, r) => n + Math.max(0, r.avail), 0).toLocaleString('en-IN'), hint: `${all.length} variants`, tone: 'ok' },
+          { label: 'Held in checkouts', value: all.reduce((n, r) => n + r.held, 0), hint: 'Released if unpaid' },
+          { label: 'Running low', value: all.filter((r) => r.avail > 0 && r.avail <= r.p.lowStockThreshold).length, hint: 'Tap to show', tone: 'warn', active: onlyLow, onClick: () => setOnlyLow(!onlyLow) },
+          { label: 'Sold out', value: all.filter((r) => r.avail <= 0).length, hint: 'Variants', tone: 'bad' },
+        ]} />
+      })()}
       <DataTable columns={columns} data={rows} loading={loading} searchText={(r) => `${r.p.name} ${r.v.sku} ${r.v.size ?? ''} ${r.v.color ?? ''}`} searchPlaceholder="Search product, SKU, size or colour"
         empty={onlyLow ? 'Nothing is running low.' : 'Add products with variants to track stock here.'}
         filters={<label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="check" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />Low stock only</label>} />
@@ -60,7 +67,7 @@ function useProduct(pid?: string) {
   const [p, setP] = useState<Doc<Product> | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
-    getDoc(doc(db, 'products', pid!)).then((s) => (s.exists() ? setP({ ...(s.data() as Product), id: s.id }) : setErr('Product not found.'))).catch((e) => setErr(errMsg(e)))
+    api<Doc<Product>>(`/api/admin/products/${pid}`).then(setP).catch((e) => setErr(errMsg(e)))
   }, [pid])
   return { p, err }
 }
@@ -94,7 +101,7 @@ export function InventoryAdjustPage() {
     setBusy(true)
     try {
       await api('/api/admin/inventory', { method: 'POST', body: JSON.stringify({ productId: p!.id, variantId: v.id, delta: d, reason }) })
-      toast('Stock updated'); void revalidateStorefront(); nav('/inventory')
+      toast('Stock updated'); nav('/inventory')
     } catch (e) { toast(errMsg(e), 'error'); setBusy(false) }
   }
 
@@ -108,8 +115,8 @@ export function InventoryAdjustPage() {
             <div className="flex flex-wrap gap-2">
               {p.variants.map((x) => (
                 <button type="button" key={x.id} onClick={() => setVid(x.id)}
-                  className={`rounded-xl border px-3.5 py-2 text-left text-sm transition ${x.id === v.id ? 'border-transparent bg-gradient-to-br from-pink-500 to-violet-600 text-white shadow-md' : 'border-line bg-white hover:border-gold/60'}`}>
-                  <span className="block font-medium">{vname(x)}</span><span className={`text-xs ${x.id === v.id ? 'text-white/80' : 'text-taupe-deep'}`}>{x.sku}</span>
+                  className={`rounded-xl border px-3.5 py-2 text-left text-sm transition ${x.id === v.id ? 'border-transparent bg-espresso text-[#f3e3c3] shadow-md' : 'border-line bg-white hover:border-gold/60'}`}>
+                  <span className="block font-medium">{vname(x)}</span><span className={`text-xs ${x.id === v.id ? 'text-[#e8cf9e]/80' : 'text-taupe-deep'}`}>{x.sku}</span>
                 </button>
               ))}
             </div>
@@ -130,6 +137,11 @@ export function InventoryAdjustPage() {
         </div>
         <aside className="card h-fit space-y-3 text-sm lg:sticky lg:top-28">
           <p className="card-title">Summary</p>
+          <div className="flex items-center justify-around rounded-xl bg-ivory py-4 text-center">
+            <div><p className="eyebrow !text-[0.58rem]">Now</p><p className="font-serif text-3xl">{v.stock}</p></div>
+            <span className="text-2xl text-champagne">→</span>
+            <div><p className="eyebrow !text-[0.58rem]">After</p><p className={`font-serif text-3xl ${after < v.reserved ? 'text-danger' : d ? 'text-gold-deep' : ''}`}>{after}</p></div>
+          </div>
           <div className="flex justify-between"><span className="text-taupe-deep">On hand now</span><b>{v.stock}</b></div>
           <div className="flex justify-between"><span className="text-taupe-deep">Held</span><b>{v.reserved}</b></div>
           <div className="flex justify-between"><span className="text-taupe-deep">Change</span><b className={d < 0 ? 'text-danger' : d > 0 ? 'text-ok' : ''}>{d > 0 ? '+' : ''}{d}</b></div>
@@ -150,8 +162,8 @@ export function InventoryHistoryPage() {
   const [qErr, setQErr] = useState<string | null>(null)
 
   useEffect(() => {
-    getDocs(query(collection(db, 'inventoryMovements'), where('productId', '==', pid), orderBy('createdAt', 'desc'), limit(100)))
-      .then((s) => setItems(s.docs.map((d) => ({ ...(d.data() as Movement), id: d.id })))).catch((e) => setQErr(errMsg(e)))
+    apiList<Movement>('/api/admin/inventory/movements', { productId: pid, limit: 100 })
+      .then((r) => setItems(r.results)).catch((e) => setQErr(errMsg(e)))
   }, [pid])
 
   if (err) return <div>{back}<div className="mt-4"><ErrorBox message={err} /></div></div>

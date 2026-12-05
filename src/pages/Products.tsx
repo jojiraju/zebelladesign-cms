@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, orderBy, query, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
-import { db } from '../lib/firebase'
-import { useDocs, type Doc } from '../lib/hooks'
+import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
-import { audit } from '../lib/audit'
-import { revalidateStorefront } from '../lib/api'
-import { clean, errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
-import { Archive, ArrowLeft, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, Layers, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, Switch, Tabs, useToast } from '../components/ui'
+import { api } from '../lib/api'
+import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
+import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
+import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, Switch, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
+import { Tip } from '../components/Tip'
 import { Select } from '../components/Select'
-import { GalleryEditor, uploadFile, type Img } from '../components/ImageUploader'
+import { GalleryEditor, VideoField, type Img } from '../components/ImageUploader'
 
 interface Variant { id: string; sku: string; size?: string; color?: string; colorHex?: string; stock: number; reserved: number }
 interface Product {
@@ -29,17 +27,27 @@ const totalStock = (p: Pick<Product, 'variants'>) => (p.variants ?? []).reduce((
 export function ProductsPage() {
   const { can } = useAuth()
   const toast = useToast()
-  const { data, loading, error, reload } = useDocs<Product>('products')
+  const { data, loading, error, reload } = useList<Product>('/api/admin/products', { limit: 2000 })
   const [status, setStatus] = useState('all')
+  const [layout, setLayoutState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('zb.products.layout') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
+  const setLayout = (v: 'grid' | 'list') => { setLayoutState(v); try { localStorage.setItem('zb.products.layout', v) } catch { /* private mode */ } }
   const nav = useNavigate()
+  const [focus, setFocus] = useState<'' | 'low' | 'out' | 'reel'>('')
+  const isLow = (p: Product) => { const n = totalStock(p); return n > 0 && n <= p.lowStockThreshold }
+  const isOut = (p: Product) => totalStock(p) <= 0
   const rows = useMemo(
-    () => data.filter((p) => status === 'all' || p.status === status).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
-    [data, status],
+    () => data
+      .filter((p) => status === 'all' || p.status === status)
+      .filter((p) => !focus || (focus === 'low' ? isLow(p) : focus === 'out' ? isOut(p) : !!p.videoUrl))
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+    [data, status, focus], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  const live = data.filter((p) => p.status !== 'archived')
+  const toggle = (f: typeof focus) => setFocus((x) => (x === f ? '' : f))
   const writable = can('catalog:write')
 
   async function setProductStatus(id: string, next: Product['status']) {
-    try { await updateDoc(doc(db, 'products', id), { status: next, updatedAt: Date.now() }); await audit('product.status', id, { next }); void revalidateStorefront(); reload() } catch (e) { toast(errMsg(e), 'error') }
+    try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); reload() } catch (e) { toast(errMsg(e), 'error') }
   }
 
   const columns: TableColumn<Doc<Product>>[] = [
@@ -63,14 +71,106 @@ export function ProductsPage() {
       </div>) },
   ]
 
+  const statusBadge = (p: Product) => <Badge tone={p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'}>{p.status}</Badge>
+  const priceOf = (p: Product) => (p.salePrice && p.salePrice < p.price
+    ? <span className="whitespace-nowrap"><b>{formatINR(p.salePrice)}</b> <s className="text-xs text-taupe-deep">{formatINR(p.price)}</s></span>
+    : <b className="whitespace-nowrap">{formatINR(p.price)}</b>)
+  const stockOf = (p: Product) => { const n = totalStock(p); return n <= 0 ? <span className="text-danger">Sold out</span> : n <= p.lowStockThreshold ? <span className="text-amber-700">{n} left · low</span> : <span>{n} in stock</span> }
+  const actionsOf = (p: Doc<Product>) => columns[columns.length - 1].cell!(p, 0, columns[columns.length - 1], 'actions')
+
+  const mobileCard = (p: Doc<Product>) => (
+    <div className="flex gap-3.5">
+      {p.images?.[0] ? <img src={p.images[0].url} alt="" className="h-28 w-[5.25rem] shrink-0 rounded-xl object-cover object-top" /> : <div className="h-28 w-[5.25rem] shrink-0 rounded-xl bg-cream" />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-start justify-between gap-2"><p className="line-clamp-2 font-serif text-[1.05rem] leading-snug text-espresso">{p.name}</p>{statusBadge(p)}</div>
+        <p className="mt-0.5 text-[0.7rem] uppercase tracking-[0.14em] text-taupe">{p.sku}{p.isDemo && ' · demo'}</p>
+        <p className="mt-1.5 text-sm">{priceOf(p)}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2"><span className="text-xs text-taupe-deep">{stockOf(p)}</span><div onClick={(e) => e.stopPropagation()}>{actionsOf(p)}</div></div>
+      </div>
+    </div>
+  )
+
+  const lookbook = (list: Doc<Product>[]) => (
+    <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      {list.map((p, i) => (
+        <li key={p.id} className="anim-up" style={{ '--i': Math.min(i, 10) } as React.CSSProperties}>
+          <div className="look-card cursor-pointer" onClick={() => nav(`/products/${p.id}`)}>
+            <div className="relative aspect-[3/4] overflow-hidden bg-cream">
+              {p.images?.[0] && <img src={p.images[0].url} alt="" className="h-full w-full object-cover object-top" loading="lazy" />}
+              <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
+              <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">{statusBadge(p)}{p.videoUrl && <Badge tone="brand">reel</Badge>}</div>
+              {writable && <div className="look-actions absolute right-2.5 top-2.5 rounded-xl bg-white/90 p-1 shadow backdrop-blur" onClick={(e) => e.stopPropagation()}>{actionsOf(p)}</div>}
+              <span className="absolute bottom-2.5 left-3 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-white/90">{stockOf(p)}</span>
+            </div>
+            <div className="p-3.5">
+              <Link to={`/products/${p.id}`} className="line-clamp-1 font-serif text-[1.05rem] text-espresso hover:text-gold-deep" onClick={(e) => e.stopPropagation()}>{p.name}</Link>
+              <div className="mt-1 flex items-baseline justify-between gap-2 text-sm"><span className="truncate text-[0.68rem] uppercase tracking-[0.14em] text-taupe">{p.sku}</span>{priceOf(p)}</div>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
     <div>
-      <PageHeader title="Products" subtitle={`${data.length} total`} actions={writable && <Link to="/products/new" className="btn btn-solid"><Plus size={16} />New product</Link>} />
+      <PageHeader title="Products" subtitle={`${data.length} pieces in the collection`} actions={writable && <Link to="/products/new" className="btn btn-solid"><Plus size={16} /><span className="hidden sm:inline">New product</span><span className="sm:hidden">New</span></Link>} />
       {error && <ErrorBox message={error} />}
+      <StatStrip stats={[
+        { label: 'On the storefront', value: data.filter((p) => p.status === 'published').length, hint: `${data.filter((p) => p.status === 'draft').length} drafts waiting`, tone: 'ok' },
+        { label: 'Low stock', value: live.filter(isLow).length, hint: 'Tap to show', tone: 'warn', active: focus === 'low', onClick: () => toggle('low') },
+        { label: 'Sold out', value: live.filter(isOut).length, hint: 'Tap to show', tone: 'bad', active: focus === 'out', onClick: () => toggle('out') },
+        { label: 'With a reel', value: live.filter((p) => p.videoUrl).length, hint: 'Shop From Reels', tone: 'brand', active: focus === 'reel', onClick: () => toggle('reel') },
+        { label: 'Units available', value: live.reduce((n, p) => n + Math.max(0, totalStock(p)), 0).toLocaleString('en-IN'), hint: `${live.length} live pieces` },
+      ]} />
       <Tabs value={status} onChange={setStatus} items={(['all', 'published', 'draft', 'archived'] as const).map((v) => ({ value: v, label: v === 'all' ? 'All' : v[0].toUpperCase() + v.slice(1), count: v === 'all' ? data.length : data.filter((x) => x.status === v).length }))} />
       <DataTable columns={columns} data={rows} loading={loading} searchText={(p) => `${p.name} ${p.sku}`} searchPlaceholder="Search name or SKU" onRowClicked={(p) => nav(`/products/${p.id}`)}
+        mobileCard={mobileCard} view={layout === 'grid' ? lookbook : undefined} perPage={layout === 'grid' ? 1000 : 10}
+        filters={<div className="seg !hidden md:!inline-flex" role="group" aria-label="Layout">
+          <Tip title="Lookbook grid"><button type="button" aria-pressed={layout === 'grid'} aria-label="Lookbook grid" onClick={() => setLayout('grid')}><LayoutGrid size={16} /></button></Tip>
+          <Tip title="Table"><button type="button" aria-pressed={layout === 'list'} aria-label="Table" onClick={() => setLayout('list')}><List size={16} /></button></Tip>
+        </div>}
         empty={data.length ? 'No products match.' : <Empty title="No products yet" text="Add your first product to start selling. Upload photography, set sizes and stock, then publish.">{writable && <Link to="/products/new" className="btn btn-solid">Add your first product</Link>}</Empty>} />
     </div>
+  )
+}
+
+
+/** Live shopper's-eye card of the product as it is being edited. */
+function ProductPreview({ p, price, sale, compact = false }: { p: Product; price: string; sale: string; compact?: boolean }) {
+  const now = toPaise(sale) > 0 && toPaise(sale) < toPaise(price) ? toPaise(sale) : toPaise(price)
+  const off = now < toPaise(price) ? Math.round((1 - now / toPaise(price)) * 100) : 0
+  const cover = p.images[0]?.url
+  const stock = totalStock(p)
+  const tone = p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'
+  if (compact) return (
+    <div className="card mb-5 flex items-center gap-3 !p-3 lg:hidden">
+      {cover ? <img src={cover} alt="" className="h-16 w-12 shrink-0 rounded-lg object-cover object-top" /> : <div className="h-16 w-12 shrink-0 rounded-lg bg-cream" />}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-serif text-base text-espresso">{p.name || 'Untitled piece'}</p>
+        <p className="text-sm">{now > 0 ? <b>{formatINR(now)}</b> : <span className="text-taupe-deep">No price yet</span>}{off > 0 && <span className="ml-1.5 text-xs text-gold-deep">{off}% off</span>}</p>
+      </div>
+      <Badge tone={tone}>{p.status}</Badge>
+    </div>
+  )
+  return (
+    <section className="card overflow-hidden !p-0">
+      <div className="relative aspect-[5/6] bg-cream">
+        {cover ? <img src={cover} alt="" className="h-full w-full object-cover object-top" /> : <div className="grid h-full place-items-center text-sm text-taupe-deep">Add images to see the cover</div>}
+        <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1"><Badge tone={tone}>{p.status}</Badge>{p.newArrival && <Badge tone="brand">new</Badge>}{p.bestSeller && <Badge tone="brand">best seller</Badge>}{p.videoUrl && <Badge tone="brand">reel</Badge>}</div>
+        <p className="absolute bottom-3 left-4 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/90">{p.images.length} {p.images.length === 1 ? 'image' : 'images'}</p>
+      </div>
+      <div className="p-4">
+        <p className="eyebrow !text-[0.6rem]">Preview</p>
+        <p className="mt-1 font-serif text-xl leading-snug text-espresso">{p.name || 'Untitled piece'}</p>
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-2">
+          {now > 0 ? <b className="text-lg">{formatINR(now)}</b> : <span className="text-sm text-taupe-deep">Set a price</span>}
+          {off > 0 && <><s className="text-sm text-taupe-deep">{formatINR(toPaise(price))}</s><span className="text-xs font-semibold text-gold-deep">{off}% off</span></>}
+        </p>
+        <p className="mt-2 text-xs text-taupe-deep">{p.variants.length} {p.variants.length === 1 ? 'variant' : 'variants'} · {stock <= 0 ? 'sold out' : `${stock} available`}</p>
+      </div>
+    </section>
   )
 }
 
@@ -91,18 +191,17 @@ export function ProductEditorPage() {
   const [sale, setSale] = useState('')
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [videoBusy, setVideoBusy] = useState(false) // a video upload is still running
   const [sizesText, setSizesText] = useState('')
   const [colorsText, setColorsText] = useState('')
-  const cats = useDocs<{ name: string; slug: string }>('categories', useMemo(() => [orderBy('order')], []))
-  const cols = useDocs<{ name: string }>('collections', useMemo(() => [orderBy('order')], []))
-  const [newId] = useState(() => doc(collection(db, 'products')).id) // pre-allocated so uploads can use the final folder
-  const pid = isNew ? newId : id!
+  const cats = useList<{ name: string; slug: string }>('/api/admin/categories')
+  const cols = useList<{ name: string }>('/api/admin/collections')
+  const [uploadId] = useState(() => crypto.randomUUID()) // a folder for this product's uploads before it has an ID
+  const pid = isNew ? uploadId : id!
 
   useEffect(() => {
     if (isNew) return
-    getDoc(doc(db, 'products', id!)).then((s) => {
-      if (!s.exists()) return setLoadErr('Product not found.')
-      const d = s.data() as Product
+    api<Product>(`/api/admin/products/${id}`).then((d) => {
       setP(d); setPrice(toRupees(d.price)); setSale(toRupees(d.salePrice))
     }).catch((e) => setLoadErr(errMsg(e)))
   }, [id, isNew])
@@ -128,6 +227,7 @@ export function ProductEditorPage() {
 
   async function save() {
     if (!p) return
+    if (videoBusy) return toast('Wait for the video to finish uploading.', 'error')
     const errs: string[] = []
     if (!p.name.trim()) errs.push('Name is required.')
     if (!p.sku.trim()) errs.push('SKU is required.')
@@ -139,34 +239,9 @@ export function ProductEditorPage() {
     if (errs.length) return toast(errs[0], 'error')
     setBusy(true)
     try {
-      const slug = p.slug.trim() || slugify(p.name)
-      // Slug uniqueness check (cheap: catalogue is small).
-      const all = await getDocs(query(collection(db, 'products')))
-      if (all.docs.some((d) => d.id !== pid && d.data().slug === slug)) throw new Error(`Another product already uses the URL "${slug}".`)
-      const cat = cats.data.find((c) => c.id === p.categoryId)
-      const base = {
-        ...p, slug, categorySlug: cat?.slug ?? p.categorySlug, price: toPaise(price), salePrice: sale ? toPaise(sale) : null,
-        videoUrl: p.videoUrl || '', updatedAt: Date.now(),
-      }
-      const ref = doc(db, 'products', pid)
-      if (isNew) {
-        // Initial stock for brand-new products is allowed; later changes go through Inventory (audited, logged).
-        await setDoc(ref, clean({ ...base, createdAt: Date.now(), soldCount: 0, variants: p.variants.map((v) => ({ ...v, reserved: 0 })) }))
-        await Promise.all(p.variants.filter((v) => v.stock > 0).map((v) => setDoc(doc(collection(db, 'inventoryMovements')), { productId: pid, variantId: v.id, delta: v.stock, reason: 'initial stock', createdAt: Date.now() })))
-      } else {
-        // Preserve live stock/reserved counters (changed by checkouts) — never trust the stale copy in this form.
-        await runTransaction(db, async (tx) => {
-          const cur = await tx.get(ref)
-          const live = new Map(((cur.data() as Product).variants ?? []).map((v) => [v.id, v]))
-          const variants = p.variants.map((v) => {
-            const l = live.get(v.id)
-            return l ? { ...v, stock: l.stock, reserved: l.reserved } : { ...v, reserved: 0 }
-          })
-          tx.set(ref, clean({ ...base, soldCount: (cur.data() as Product).soldCount ?? 0, variants }), { merge: true })
-        })
-      }
-      await audit(isNew ? 'product.create' : 'product.update', pid, { name: p.name })
-      void revalidateStorefront()
+      // The server checks the slug and keeps live stock counts, so a stale form can't overwrite them.
+      const body = { ...p, price: toPaise(price), salePrice: sale ? toPaise(sale) : null, videoUrl: p.videoUrl || '' }
+      await api(isNew ? '/api/admin/products' : `/api/admin/products/${id}`, { method: isNew ? 'POST' : 'PUT', body: JSON.stringify(body) })
       toast('Product saved')
       nav('/products')
     } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(false) }
@@ -174,11 +249,12 @@ export function ProductEditorPage() {
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <PageHeader sticky title={isNew ? 'New product' : 'Edit product'} subtitle={p.isDemo ? 'Demo product (development seed data)' : isNew ? 'Fill in the details, then save. You can publish later.' : p.name}
+      <PageHeader sticky title={isNew ? 'New product' : p.name || 'Edit product'} subtitle={p.isDemo ? 'Demo product (development seed data)' : isNew ? 'Fill in the details, then save. You can publish later.' : `Editing · ${p.sku}`}
         back={<Link to="/products" className="link inline-flex items-center gap-1 text-sm"><ArrowLeft size={14} />All products</Link>}
-        actions={<>{writable && <button className="btn btn-solid" disabled={busy}><Save size={15} />{busy ? 'Saving…' : 'Save product'}</button>}</>} />
-      <fieldset disabled={!writable} className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+        actions={<><Link to="/products" className="btn">Cancel</Link>{writable && <button className="btn btn-solid" disabled={busy || videoBusy}><Save size={15} />{busy ? 'Saving…' : videoBusy ? 'Uploading video…' : 'Save product'}</button>}</>} />
+      <ProductPreview p={p} price={price} sale={sale} compact />
+      <fieldset disabled={!writable} className="grid gap-6 lg:grid-cols-[1fr_22rem] 2xl:grid-cols-[1fr_24rem]">
+        <div className="min-w-0 space-y-6">
           <Section title="Basic information" hint="Name, URL and the story behind the piece." icon={FileText} tone="rose" className="grid gap-4 sm:grid-cols-2">
             <Field label="Name" className="sm:col-span-2"><input className="field" value={p.name} onChange={(e) => { set('name', e.target.value); if (isNew) set('slug', slugify(e.target.value)) }} /></Field>
             <Field label="URL slug" hint="/products/<slug>"><input className="field" value={p.slug} onChange={(e) => set('slug', slugify(e.target.value))} /></Field>
@@ -189,17 +265,17 @@ export function ProductEditorPage() {
             <RichField label="Size guide (optional)" className="sm:col-span-2" value={p.sizeGuide ?? ''} onChange={(v) => set('sizeGuide', v)} placeholder="Measurements and fit notes" minHeight="6rem" />
           </Section>
 
-          <Section title="Images & video" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
+          <Section title="Images" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
             <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`} />
-            <div className="mt-5">
-              <Field label="Product video (optional, MP4/WebM up to 50 MB)">
-                <input type="file" accept="video/mp4,video/webm" className="field file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-gold-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-gold-deep" onChange={async (e) => {
-                  const f = e.target.files?.[0]; if (!f) return
-                  try { set('videoUrl', (await uploadFile(f, `products/${pid}`, { video: true })).url); toast('Video uploaded') } catch (err) { toast(errMsg(err), 'error') }
-                }} />
-              </Field>
-              {p.videoUrl && <p className="mt-2 text-xs">Video attached. <button type="button" className="link" onClick={() => set('videoUrl', '')}>Remove</button></p>}
-            </div>
+          </Section>
+
+          <Section title="Reel" hint="A short video of this piece for Shop From Reels." icon={Clapperboard} tone="rose">
+            <ul className="mb-4 list-disc space-y-1 pl-5 text-[0.8rem] text-taupe-deep">
+              <li>Plays on the <b>Shop From Reels</b> page (/shop-from-reels) with a buy card for this product, and in the homepage reels strip, which shows the first 12 reels. It also shows in the product page gallery.</li>
+              <li>Best as a vertical (9:16) clip of 10–30 seconds. Reels play muted until the shopper turns the sound on.</li>
+              <li>No reel? The product still appears in Shop From Reels with its cover photo.</li>
+            </ul>
+            <VideoField label="Reel video (optional, MP4/WebM up to 50 MB)" value={p.videoUrl} onChange={(url) => set('videoUrl', url)} folder={`products/${pid}`} onBusyChange={setVideoBusy} />
           </Section>
 
           <Section title="Sizes, colours & stock" hint="Enter comma-separated lists and generate variants. Existing variants keep their stock." icon={Layers} tone="emerald">
@@ -209,7 +285,24 @@ export function ProductEditorPage() {
               <button type="button" className="btn" onClick={generateVariants}>Generate</button>
             </div>
             {p.variants.length > 0 && (
-              <div className="mt-5 overflow-x-auto rounded-xl border border-line">
+              <>
+              <ul className="mt-5 space-y-2.5 sm:hidden">
+                {p.variants.map((v) => (
+                  <li key={v.id} className="rounded-xl border border-line bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-medium">{[v.size, v.color].filter(Boolean).join(' / ') || 'Default'}</p>
+                      {v.color && <input type="color" aria-label={`Swatch for ${v.color}`} value={v.colorHex || '#d8cbb8'} onChange={(e) => patchVariant(v.id, { colorHex: e.target.value })} className="h-8 w-10 rounded" />}
+                    </div>
+                    <div className="mt-2 grid grid-cols-[1fr_auto] items-end gap-2">
+                      <label className="block"><span className="label !text-[0.68rem]">SKU</span><input className="field" value={v.sku} onChange={(e) => patchVariant(v.id, { sku: e.target.value.toUpperCase() })} /></label>
+                      {isNew
+                        ? <label className="block"><span className="label !text-[0.68rem]">Stock</span><input type="number" min={0} className="field w-24" value={v.stock} onChange={(e) => patchVariant(v.id, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+                        : <p className="pb-2 text-sm"><b>{v.stock}</b> <span className="text-xs text-taupe-deep">({v.reserved} held)</span></p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-5 hidden overflow-x-auto rounded-xl border border-line sm:block">
                 <table className="w-full min-w-[34rem] border-collapse">
                   <thead><tr><th className="th">Variant</th><th className="th">SKU</th><th className="th">Colour swatch</th><th className="th">Stock</th></tr></thead>
                   <tbody>
@@ -221,25 +314,27 @@ export function ProductEditorPage() {
                         <td className="td">
                           {isNew
                             ? <input type="number" min={0} className="field !min-h-9 w-24" value={v.stock} onChange={(e) => patchVariant(v.id, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
-                            : <span title="Adjust on the Inventory page">{v.stock} <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span>}
+                            : <Tip title="Adjust on the Inventory page"><span>{v.stock} <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span></Tip>}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {!isNew && <p className="mt-2 text-xs text-taupe-deep">Stock for existing variants is changed on the <Link className="link" to="/inventory">Inventory</Link> page so every change is logged.</p>}
               </div>
+              {!isNew && <p className="mt-2 text-xs text-taupe-deep">Stock for existing variants is changed on the <Link className="link" to="/inventory">Inventory</Link> page so every change is logged.</p>}
+              </>
             )}
           </Section>
         </div>
 
         <aside className="space-y-6">
+          <div className="hidden lg:block"><ProductPreview p={p} price={price} sale={sale} /></div>
           <Section title="Publishing & pricing" icon={Tag} tone="amber" className="space-y-4">
             <div>
               <span className="label">Status</span>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-ivory p-1">
                 {(['draft', 'published', 'archived'] as const).map((st) => (
-                  <button type="button" key={st} onClick={() => set('status', st)} className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition ${p.status === st ? (st === 'published' ? 'bg-emerald-500 text-white shadow' : st === 'archived' ? 'bg-rose-500 text-white shadow' : 'bg-white text-ink shadow') : 'text-taupe-deep hover:text-ink'}`}>{st}</button>
+                  <button type="button" key={st} onClick={() => set('status', st)} className={`rounded-lg py-2 text-xs font-semibold capitalize tracking-wide transition ${p.status === st ? (st === 'published' ? 'bg-espresso text-[#f3e3c3] shadow' : st === 'archived' ? 'bg-[#fbeeec] text-danger shadow-sm' : 'bg-white text-ink shadow') : 'text-taupe-deep hover:text-ink'}`}>{st}</button>
                 ))}
               </div>
             </div>

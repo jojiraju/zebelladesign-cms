@@ -1,9 +1,12 @@
-import { Component, Suspense, lazy, useState, type ErrorInfo, type ReactNode } from "react"
+import { Component, Suspense, lazy, useEffect, useState, type ErrorInfo, type ReactNode } from "react"
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { BarChart3, Boxes, ClipboardList, FileText, FolderTree, Gift, Image, LayoutGrid, LogOut, Mail, Menu, MessageSquareQuote, Package, ScrollText, Settings, Shirt, Users, X } from 'lucide-react'
+import { LogOut, Menu, MoreHorizontal, X } from 'lucide-react'
+import { GROUPS, NAV, TAB_BAR, isTopLevel, sectionFor } from './lib/nav'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Permission } from './lib/permissions'
 import { Spinner, ToastProvider } from './components/ui'
+import { Logo } from './components/Logo'
+import { Tip } from './components/Tip'
 import { LoginPage, NoAccessPage } from './pages/Login'
 
 interface EBProps { children: ReactNode }
@@ -64,38 +67,27 @@ const CustomerDetailPage = L(() => import("./pages/Customers"), "CustomerDetailP
 const NewsletterPage = L(() => import("./pages/Misc"), "NewsletterPage")
 const AuditLogsPage = L(() => import("./pages/Misc"), "AuditLogsPage")
 
-const NAV: { to: string; label: string; icon: typeof Package; perm?: Permission }[] = [
-  { to: '/', label: 'Overview', icon: LayoutGrid },
-  { to: '/orders', label: 'Orders', icon: ClipboardList, perm: 'orders:read' },
-  { to: '/products', label: 'Products', icon: Shirt, perm: 'catalog:write' },
-  { to: '/categories', label: 'Categories', icon: FolderTree, perm: 'catalog:write' },
-  { to: '/collections', label: 'Collections', icon: Package, perm: 'catalog:write' },
-  { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory:write' },
-  { to: '/coupons', label: 'Coupons', icon: Gift, perm: 'coupons:write' },
-  { to: '/customers', label: 'Customers', icon: Users, perm: 'customers:read' },
-  { to: '/content', label: 'Homepage', icon: FileText, perm: 'content:write' },
-  { to: '/banners', label: 'Banners', icon: Image, perm: 'content:write' },
-  { to: '/testimonials', label: 'Testimonials', icon: MessageSquareQuote, perm: 'content:write' },
-  { to: '/newsletter', label: 'Newsletter', icon: Mail, perm: 'roles:manage' },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3, perm: 'analytics:read' },
-  { to: '/settings', label: 'Settings', icon: Settings, perm: 'content:write' },
-  { to: '/audit-logs', label: 'Audit log', icon: ScrollText, perm: 'audit:read' },
-]
-
-const GROUPS: { title: string; paths: string[] }[] = [
-  { title: 'Overview', paths: ['/'] },
-  { title: 'Sales', paths: ['/orders', '/customers', '/coupons'] },
-  { title: 'Catalogue', paths: ['/products', '/categories', '/collections', '/inventory'] },
-  { title: 'Storefront', paths: ['/content', '/banners', '/testimonials', '/newsletter', '/settings'] },
-  { title: 'Insights', paths: ['/analytics', '/audit-logs'] },
-]
-
 function Shell() {
   const loc = useLocation()
   const { user, role, can, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const items = NAV.filter((n) => !n.perm || can(n.perm))
   const initial = (user?.email ?? '?')[0].toUpperCase()
+  const top = isTopLevel(loc.pathname)
+  const tabs = TAB_BAR.map((p) => items.find((i) => i.to === p)).filter((x): x is (typeof items)[number] => !!x)
+  const { item: current } = sectionFor(loc.pathname)
+  const moreActive = !!current && !TAB_BAR.includes(current.to)
+
+  // Lock page scroll while the drawer is open; links close it on click.
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', esc)
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc) }
+  }, [open])
+
   const nav = (
     <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {GROUPS.map((g) => {
@@ -120,45 +112,59 @@ function Shell() {
   const profile = (
     <div className="border-t border-ivory/10 p-3">
       <div className="flex items-center gap-3 rounded-lg p-2">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: "linear-gradient(135deg,#c8a46a,#8f3a55)" }}>{initial}</div>
+        <div className="avatar h-9 w-9 text-sm">{initial}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-[0.8rem] font-medium text-white">{user?.email}</p><p className="text-xs capitalize text-ivory/50">{role}</p></div>
-        <button onClick={() => logout()} aria-label="Sign out" title="Sign out" className="grid h-8 w-8 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button>
+        <Tip title="Sign out"><button onClick={() => logout()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
       </div>
     </div>
   )
   return (
     <div className="min-h-screen lg:pl-[17.75rem]">
       <aside className="side fixed bottom-3 left-3 top-3 z-20 hidden w-[16.5rem] flex-col rounded-3xl shadow-2xl shadow-black/20 lg:flex">
-        <div className="flex flex-col items-center px-6 pb-3 pt-7"><img src="/brand/logo-full-light.png" alt="Ze Bella" className="w-28" /><hr className="hairline mt-5 w-16" /></div>
+        <div className="flex flex-col items-center px-6 pb-3 pt-7"><Logo light to="/" /><hr className="hairline mt-5 w-16" /></div>
         {nav}
         {profile}
       </aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-espresso px-4 lg:hidden">
-        <img src="/brand/logo-wordmark-light.png" alt="Ze Bella" className="h-4" />
-        <button aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center text-ivory"><Menu /></button>
+      {/* phone / tablet header */}
+      <header className="mobile-bar sticky top-0 z-30 flex h-14 items-center justify-between px-3 lg:hidden">
+        <Tip title="Menu" placement="bottom"><button aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-full text-ivory/90 hover:bg-white/10"><Menu size={20} /></button></Tip>
+        <Logo light size="sm" to="/" />
+        <div className="avatar h-8 w-8 text-xs" aria-hidden>{initial}</div>
       </header>
+
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-espresso/60" onClick={() => setOpen(false)} />
-          <div className="side absolute inset-y-0 left-0 flex w-72 flex-col">
-            <button aria-label="Close menu" onClick={() => setOpen(false)} className="ml-auto grid h-12 w-12 place-items-center text-ivory"><X /></button>
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="drawer-scrim absolute inset-0 bg-espresso/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <div className="side drawer absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-5 pb-2 pt-5">
+              <Logo light size="sm" />
+              <Tip title="Close menu" placement="bottom"><button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full text-ivory hover:bg-white/10"><X size={20} /></button></Tip>
+            </div>
+            <hr className="hairline mx-5 w-16" />
             {nav}
             {profile}
           </div>
         </div>
       )}
-      <main className="flex min-h-screen min-w-0 flex-col p-4 sm:p-6 lg:pl-3 2xl:p-8 2xl:pl-3"><div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col">{__DEMO__ && <DemoBar />}<Suspense fallback={<Spinner />}><div key={loc.pathname} className="page flex flex-1 flex-col"><Outlet /></div></Suspense></div></main>
-    </div>
-  )
-}
 
-/** Shown while the admin runs on built-in sample data instead of a Firebase project. */
-function DemoBar() {
-  return (
-    <div role="note" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-champagne/50 bg-gold-soft px-3.5 py-2 text-xs text-gold-deep">
-      <span className="rounded-full bg-gold-deep px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.16em] text-white">Demo</span>
-      <span>You&apos;re viewing sample data. You can edit anything to try it out — changes stay in this browser tab and reset when you refresh.</span>
+      <main className={`flex min-h-screen min-w-0 flex-col p-4 pb-28 sm:p-6 sm:pb-28 lg:pb-6 lg:pl-3 2xl:p-8 2xl:pl-3`}>
+        <div className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col"><Suspense fallback={<Spinner />}><div key={loc.pathname} className="page flex flex-1 flex-col"><Outlet /></div></Suspense></div>
+      </main>
+
+      {/* phone tab bar on list pages; editors show their own action bar here instead */}
+      {top && (
+        <nav aria-label="Quick" className="tabbar fixed inset-x-0 bottom-0 z-30 grid lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+          {tabs.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className="tab-link">
+              <Icon size={20} strokeWidth={1.7} /><span>{label}</span>
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => setOpen(true)} className="tab-link" aria-current={moreActive ? 'page' : undefined}>
+            <MoreHorizontal size={20} strokeWidth={1.7} /><span>More</span>
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
@@ -171,7 +177,7 @@ function Gate() {
   return <Shell />
 }
 
-/** Route-level permission check (UI only — data access is enforced by Firestore rules and the server APIs). */
+/** Route-level permission check (UI only — the API enforces access). */
 function Need({ perm, children }: { perm: Permission; children: React.ReactNode }) {
   const { can } = useAuth()
   return can(perm) ? <>{children}</> : <p className="card text-sm">Your role does not include access to this section.</p>
