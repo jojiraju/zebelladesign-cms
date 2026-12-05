@@ -9,7 +9,7 @@ import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
 import { Select } from '../components/Select'
-import { GalleryEditor, uploadFile, type Img } from '../components/ImageUploader'
+import { GalleryEditor, VideoField, type Img } from '../components/ImageUploader'
 
 interface Variant { id: string; sku: string; size?: string; color?: string; colorHex?: string; stock: number; reserved: number }
 interface Product {
@@ -88,6 +88,7 @@ export function ProductEditorPage() {
   const [sale, setSale] = useState('')
   const [loadErr, setLoadErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [videoBusy, setVideoBusy] = useState(false) // a video upload is still running
   const [sizesText, setSizesText] = useState('')
   const [colorsText, setColorsText] = useState('')
   const cats = useList<{ name: string; slug: string }>('/api/admin/categories')
@@ -123,6 +124,7 @@ export function ProductEditorPage() {
 
   async function save() {
     if (!p) return
+    if (videoBusy) return toast('Wait for the video to finish uploading.', 'error')
     const errs: string[] = []
     if (!p.name.trim()) errs.push('Name is required.')
     if (!p.sku.trim()) errs.push('SKU is required.')
@@ -146,7 +148,7 @@ export function ProductEditorPage() {
     <form onSubmit={(e) => { e.preventDefault(); void save() }}>
       <PageHeader sticky title={isNew ? 'New product' : 'Edit product'} subtitle={p.isDemo ? 'Demo product (development seed data)' : isNew ? 'Fill in the details, then save. You can publish later.' : p.name}
         back={<Link to="/products" className="link inline-flex items-center gap-1 text-sm"><ArrowLeft size={14} />All products</Link>}
-        actions={<>{writable && <button className="btn btn-solid" disabled={busy}><Save size={15} />{busy ? 'Saving…' : 'Save product'}</button>}</>} />
+        actions={<>{writable && <button className="btn btn-solid" disabled={busy || videoBusy}><Save size={15} />{busy ? 'Saving…' : videoBusy ? 'Uploading video…' : 'Save product'}</button>}</>} />
       <fieldset disabled={!writable} className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <Section title="Basic information" hint="Name, URL and the story behind the piece." icon={FileText} tone="rose" className="grid gap-4 sm:grid-cols-2">
@@ -162,13 +164,7 @@ export function ProductEditorPage() {
           <Section title="Images & video" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
             <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`} />
             <div className="mt-5">
-              <Field label="Product video (optional, MP4/WebM up to 50 MB)">
-                <input type="file" accept="video/mp4,video/webm" className="field file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-gold-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-gold-deep" onChange={async (e) => {
-                  const f = e.target.files?.[0]; if (!f) return
-                  try { set('videoUrl', (await uploadFile(f, `products/${pid}`, { video: true })).url); toast('Video uploaded') } catch (err) { toast(errMsg(err), 'error') }
-                }} />
-              </Field>
-              {p.videoUrl && <p className="mt-2 text-xs">Video attached. <button type="button" className="link" onClick={() => set('videoUrl', '')}>Remove</button></p>}
+              <VideoField label="Product video (optional, MP4/WebM up to 50 MB)" value={p.videoUrl} onChange={(url) => set('videoUrl', url)} folder={`products/${pid}`} onBusyChange={setVideoBusy} />
             </div>
           </Section>
 

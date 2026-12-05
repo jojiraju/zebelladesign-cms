@@ -7,12 +7,13 @@ import { useToast } from './ui'
 export interface Img { url: string; path?: string; alt?: string }
 
 const OK_IMG = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+const OK_VIDEO = ['video/mp4', 'video/webm']
 const MAX_IMG = 8 * 1024 * 1024
 const MAX_VIDEO = 50 * 1024 * 1024
 
 /** Quick client-side check of type and size (the server enforces the same limits), then upload. */
 export async function uploadFile(file: File, folder: string, opts: { video?: boolean } = {}): Promise<Img> {
-  const isVideo = ['video/mp4', 'video/webm'].includes(file.type)
+  const isVideo = OK_VIDEO.includes(file.type)
   if (opts.video ? !isVideo : !OK_IMG.includes(file.type)) throw new Error(opts.video ? 'Use an MP4 or WebM video.' : 'Use a JPG, PNG, WebP or AVIF image.')
   if (file.size > (opts.video ? MAX_VIDEO : MAX_IMG)) throw new Error(`File is too large (max ${opts.video ? 50 : 8} MB).`)
   const body = new FormData()
@@ -88,6 +89,42 @@ export function GalleryEditor({ images, onChange, folder }: { images: Img[]; onC
         </ul>
       )}
       <DropZone busy={busy} multiple onFiles={(f) => void add(f)} className="w-full py-8"><Prompt text={images.length ? 'Add more images' : 'Upload product images'} /></DropZone>
+    </div>
+  )
+}
+
+/** Optional product video: preview, replace, remove. Reports uploads in progress so the form can wait for them. */
+export function VideoField({ value, onChange, folder, label, onBusyChange }: { value?: string; onChange(url: string): void; folder: string; label: string; onBusyChange?(busy: boolean): void }) {
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const input = useRef<HTMLInputElement>(null)
+  const working = (b: boolean) => { setBusy(b); onBusyChange?.(b) }
+  async function pick(file?: File) {
+    if (!file) return
+    working(true)
+    try { onChange((await uploadFile(file, folder, { video: true })).url); toast('Video uploaded') } catch (err) { toast(errMsg(err), 'error') }
+    working(false)
+  }
+  return (
+    <div>
+      <span className="label">{label}</span>
+      {value ? (
+        <div className="flex flex-wrap items-start gap-4">
+          <video key={value} src={value} controls muted playsInline preload="metadata" className="aspect-[9/16] w-40 rounded-xl border border-line bg-black object-cover" />
+          <div className="flex flex-col gap-2">
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : 'Replace video'}</button>
+            <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => onChange('')}>Remove video</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" disabled={busy} className="dropzone grid w-full place-items-center py-6 text-center" onClick={() => input.current?.click()}>
+          {busy
+            ? <span className="grid place-items-center gap-2 text-sm text-gold-deep"><Loader2 className="animate-spin" />Uploading video… keep this page open</span>
+            : <span className="grid place-items-center gap-1 px-3"><span className="text-sm font-semibold text-ink">Upload a video</span><span className="text-xs text-taupe-deep">Click to choose · MP4 or WebM · max 50 MB</span></span>}
+        </button>
+      )}
+      {/* Cleared after each pick so choosing the same file again still uploads it. */}
+      <input ref={input} type="file" accept={OK_VIDEO.join(',')} hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
     </div>
   )
 }
