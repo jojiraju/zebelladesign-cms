@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Save } from 'lucide-react'
+import { ArrowDown, ArrowUp, Save } from 'lucide-react'
 import { api } from '../lib/api'
 import { errMsg } from '../lib/util'
 import { useAuth } from '../lib/auth'
 import type { Permission } from '../lib/permissions'
 import { ErrorBox, PageHeader, Spinner, useToast } from './ui'
+import { Tip } from './Tip'
 
 /** Loads one settings-style document, hands the editable draft to `children`, and saves the whole document. */
 export function DocEditor<T extends object>({ endpoint, title, subtitle, permission, defaults, children }: {
@@ -44,14 +45,29 @@ export function DocEditor<T extends object>({ endpoint, title, subtitle, permiss
   )
 }
 
-/** Editable list of objects with add / remove. */
-export function RepeatList<T>({ items, onChange, blank, max, addLabel, render }: {
+/** Editable list of objects with add / remove, and move up / down when `reorder` is set. */
+export function RepeatList<T>({ items, onChange, blank, max, addLabel, render, reorder = false, itemLabel }: {
   items: T[]; onChange(next: T[]): void; blank: T; max?: number; addLabel: string; render(item: T, patch: (p: Partial<T>) => void, i: number): ReactNode
+  reorder?: boolean
+  /** Heading for each entry, e.g. (i) => `Slide ${i + 1}`. */
+  itemLabel?(i: number): string
 }) {
+  const move = (i: number, d: -1 | 1) => { const next = [...items]; [next[i], next[i + d]] = [next[i + d], next[i]]; onChange(next) }
   return (
     <div className="space-y-3">
       {items.map((it, i) => (
         <div key={i} className="relative rounded-xl border border-line bg-ivory/70 p-4">
+          {(itemLabel || reorder) && (
+            <div className="mb-3 flex items-center justify-between gap-2">
+              {itemLabel && <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-gold-deep">{itemLabel(i)}</p>}
+              {reorder && items.length > 1 && (
+                <div className="ml-auto flex gap-1">
+                  <Tip title="Move up" wrap><button type="button" aria-label="Move up" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-taupe-deep transition hover:bg-gold-soft hover:text-gold-deep disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button></Tip>
+                  <Tip title="Move down" wrap><button type="button" aria-label="Move down" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-taupe-deep transition hover:bg-gold-soft hover:text-gold-deep disabled:opacity-30" disabled={i === items.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button></Tip>
+                </div>
+              )}
+            </div>
+          )}
           {render(it, (p) => onChange(items.map((x, k) => (k === i ? { ...x, ...p } : x))), i)}
           <button type="button" className="btn btn-sm btn-danger mt-3" onClick={() => onChange(items.filter((_, k) => k !== i))}>Remove</button>
         </div>

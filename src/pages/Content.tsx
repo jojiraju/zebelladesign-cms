@@ -10,7 +10,7 @@ import { Select } from '../components/Select'
 interface Hero { textInImage?: boolean; imageUrl?: string; mobileImageUrl?: string; eyebrow?: string; heading: string; ctaLabel?: string; ctaHref?: string; secondaryLabel?: string; secondaryHref?: string }
 interface Tile { title: string; subtitle?: string; imageUrl?: string; href: string; size?: 'large' | 'tall' | 'wide' | 'small' }
 interface Home {
-  hero: Hero; featuredCollections: Tile[]; featuredProductIds: string[]
+  hero: Hero; heroSlides?: Hero[]; featuredCollections: Tile[]; featuredProductIds: string[]
   brandStory: { eyebrow?: string; heading?: string; body?: string; imageUrl?: string; points?: { title: string; text: string }[] }
   social: { imageUrl: string; href: string; alt?: string }[]; editorialMessage?: string
 }
@@ -30,11 +30,25 @@ export default function ContentPage() {
       subtitle="Everything on the storefront homepage and About page. Leave images empty to use the built-in placeholder artwork.">
       {(d, set) => (
         <>
-          <Section title="Hero banner" hint="Upload the finished banner artwork — the text and buttons are part of the image, so no separate text is needed." icon={Sparkles} tone="rose" className="grid gap-4 sm:grid-cols-2">
-            <SingleImage label="Desktop banner (landscape, ≥1920px)" folder="content/hero" value={d.hero.imageUrl} onChange={(u) => set('hero', { ...d.hero, imageUrl: u, textInImage: !!u })} />
-            <SingleImage label="Mobile banner (portrait)" folder="content/hero" value={d.hero.mobileImageUrl} onChange={(u) => set('hero', { ...d.hero, mobileImageUrl: u })} />
-            <Field label="Banner link" hint="Where visitors go when they click the banner."><input className="field" placeholder="/shop" value={d.hero.ctaHref ?? ''} onChange={(e) => set('hero', { ...d.hero, ctaHref: e.target.value })} /></Field>
-            <Field label="Image description" hint="Read aloud by screen readers and used for search engines — describe what the banner says."><input className="field" value={d.hero.heading ?? ''} onChange={(e) => set('hero', { ...d.hero, heading: e.target.value })} /></Field>
+          <Section title="Hero slides" hint="The big banner at the top of the homepage. Upload finished artwork with the text and buttons in the image. With two or more slides it plays as a slider, in this order." icon={Sparkles} tone="rose" className="grid gap-4">
+            {(() => {
+              // Older content kept a single `hero`; show it as slide 1 until slides are saved.
+              const slides = d.heroSlides ?? (d.hero.imageUrl ? [d.hero] : [])
+              // The storefront shows `heroSlides` when there are 2+, else `hero`: keep `hero` as the first slide so both agree.
+              const setSlides = (v: Hero[]) => { set('heroSlides', v); set('hero', v[0] ?? defaults.hero) }
+              return (
+                <RepeatList<Hero> items={slides} onChange={setSlides} max={8} reorder itemLabel={(i) => `Slide ${i + 1}`} addLabel="Add slide"
+                  blank={{ textInImage: true, heading: '', ctaHref: '/shop' }}
+                  render={(h, patch) => (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <SingleImage label="Desktop image (landscape, ≥1920px)" folder="content/hero" value={h.imageUrl} onChange={(u) => patch({ imageUrl: u, textInImage: true })} />
+                      <SingleImage label="Mobile image (portrait)" folder="content/hero" value={h.mobileImageUrl} onChange={(u) => patch({ mobileImageUrl: u })} />
+                      <Field label="Link" hint="Where visitors go when they tap the slide."><input className="field" placeholder="/shop" value={h.ctaHref ?? ''} onChange={(e) => patch({ ctaHref: e.target.value })} /></Field>
+                      <Field label="Image description" hint="Read aloud by screen readers and used by search engines — what the banner says."><input className="field" value={h.heading ?? ''} onChange={(e) => patch({ heading: e.target.value })} /></Field>
+                    </div>
+                  )} />
+              )
+            })()}
           </Section>
 
           <Section title="Featured collections" hint="Up to 5 editorial tiles. If empty, your visible Collections are used." icon={LayoutGrid} tone="violet">
