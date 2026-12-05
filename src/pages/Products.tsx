@@ -4,7 +4,7 @@ import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
-import { Archive, ArrowLeft, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, Layers, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
+import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, Layers, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
 import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, Switch, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
@@ -161,11 +161,17 @@ export function ProductEditorPage() {
             <RichField label="Size guide (optional)" className="sm:col-span-2" value={p.sizeGuide ?? ''} onChange={(v) => set('sizeGuide', v)} placeholder="Measurements and fit notes" minHeight="6rem" />
           </Section>
 
-          <Section title="Images & video" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
+          <Section title="Images" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
             <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`} />
-            <div className="mt-5">
-              <VideoField label="Product video (optional, MP4/WebM up to 50 MB)" value={p.videoUrl} onChange={(url) => set('videoUrl', url)} folder={`products/${pid}`} onBusyChange={setVideoBusy} />
-            </div>
+          </Section>
+
+          <Section title="Reel" hint="A short video of this piece for Shop From Reels." icon={Clapperboard} tone="rose">
+            <ul className="mb-4 list-disc space-y-1 pl-5 text-[0.8rem] text-taupe-deep">
+              <li>Plays on the <b>Shop From Reels</b> page (/shop-from-reels) with a buy card for this product, and in the homepage reels strip, which shows the first 12 reels. It also shows in the product page gallery.</li>
+              <li>Best as a vertical (9:16) clip of 10–30 seconds. Reels play muted until the shopper turns the sound on.</li>
+              <li>No reel? The product still appears in Shop From Reels with its cover photo.</li>
+            </ul>
+            <VideoField label="Reel video (optional, MP4/WebM up to 50 MB)" value={p.videoUrl} onChange={(url) => set('videoUrl', url)} folder={`products/${pid}`} onBusyChange={setVideoBusy} />
           </Section>
 
           <Section title="Sizes, colours & stock" hint="Enter comma-separated lists and generate variants. Existing variants keep their stock." icon={Layers} tone="emerald">
