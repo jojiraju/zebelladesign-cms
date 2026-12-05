@@ -31,12 +31,10 @@ const RoleSelect = ({ c, onPick }: { c: Customer; onPick(role: string): void }) 
 
 /* ============================== list ============================== */
 export default function CustomersPage() {
-  const { can } = useAuth()
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<Customer[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const setRole = useRoleChange((uid, role) => setRows((r) => r?.map((x) => (x.uid === uid ? { ...x, role } : x)) ?? r))
   const open = (c: Customer) => nav(`/customers/${c.uid}`, { state: { customer: c } })
   const [monthStart] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime() })
 
@@ -56,13 +54,8 @@ export default function CustomersPage() {
     { id: 'joined', name: 'Joined', sortable: true, selector: (c) => (c.createdAt ? Date.parse(c.createdAt) : 0), minWidth: '120px', cell: (c) => day(c.createdAt) },
     { id: 'last', name: 'Last sign-in', sortable: true, selector: (c) => (c.lastSignIn ? Date.parse(c.lastSignIn) : 0), minWidth: '120px', cell: (c) => day(c.lastSignIn) },
     { id: 'role', name: 'Role', sortable: true, selector: (c) => c.role ?? 'customer', minWidth: '110px', cell: (c) => (c.role ? <Badge tone="brand">{c.role}</Badge> : <span className="text-taupe-deep">customer</span>) },
-    { name: '', right: true, grow: 1.2, minWidth: '230px', cell: (c) => (
-      <div className="flex items-center gap-2">
-        <IconButton label="View customer & orders" tone="brand" to={`/customers/${c.uid}`}><Eye size={15} /></IconButton>
-        {can('roles:manage') && (c.role
-          ? <button className="btn btn-sm btn-danger" onClick={(e) => { e.stopPropagation(); void setRole(c, null) }}>Remove role</button>
-          : <RoleSelect c={c} onPick={(r) => void setRole(c, r)} />)}
-      </div>) },
+    // Roles are granted and removed on the customer's page (Staff access), not from the list.
+    { id: 'actions', width: '96px', cell: (c) => <IconButton label="View customer & orders" tone="brand" to={`/customers/${c.uid}`}><Eye size={15} /></IconButton> },
   ]
 
   return (
