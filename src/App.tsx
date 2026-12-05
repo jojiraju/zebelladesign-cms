@@ -5,6 +5,7 @@ import { GROUPS, NAV, TAB_BAR, isTopLevel, sectionFor } from './lib/nav'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Permission } from './lib/permissions'
 import { Spinner, ToastProvider } from './components/ui'
+import { Logo } from './components/Logo'
 import { LoginPage, NoAccessPage } from './pages/Login'
 
 interface EBProps { children: ReactNode }
@@ -119,7 +120,7 @@ function Shell() {
   return (
     <div className="min-h-screen lg:pl-[17.75rem]">
       <aside className="side fixed bottom-3 left-3 top-3 z-20 hidden w-[16.5rem] flex-col rounded-3xl shadow-2xl shadow-black/20 lg:flex">
-        <div className="flex flex-col items-center px-6 pb-3 pt-7"><img src="/brand/logo-full-light.png" alt="Ze Bella" className="w-28" /><hr className="hairline mt-5 w-16" /></div>
+        <div className="flex flex-col items-center px-6 pb-3 pt-7"><Logo light to="/" /><hr className="hairline mt-5 w-16" /></div>
         {nav}
         {profile}
       </aside>
@@ -127,7 +128,7 @@ function Shell() {
       {/* phone / tablet header */}
       <header className="mobile-bar sticky top-0 z-30 flex h-14 items-center justify-between px-3 lg:hidden">
         <button aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-full text-ivory/90 hover:bg-white/10"><Menu size={20} /></button>
-        <img src="/brand/logo-wordmark-light.png" alt="Ze Bella" className="h-4" />
+        <Logo light size="sm" to="/" />
         <div className="avatar h-8 w-8 text-xs" aria-hidden>{initial}</div>
       </header>
 
@@ -136,7 +137,7 @@ function Shell() {
           <div className="drawer-scrim absolute inset-0 bg-espresso/60 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
           <div className="side drawer absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col shadow-2xl">
             <div className="flex items-center justify-between px-5 pb-2 pt-5">
-              <img src="/brand/logo-full-light.png" alt="Ze Bella" className="w-20" />
+              <Logo light size="sm" />
               <button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full text-ivory hover:bg-white/10"><X size={20} /></button>
             </div>
             <hr className="hairline mx-5 w-16" />

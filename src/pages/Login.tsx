@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LoginArt } from '../components/LoginArt'
+import { Logo } from '../components/Logo'
 import { ArrowRight, BarChart3, Eye, EyeOff, Loader2, Lock, Mail, Shirt, ShoppingBag } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { errMsg } from '../lib/util'
@@ -31,7 +32,7 @@ export function LoginPage() {
         <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#1d1016] via-[#1d1016]/85 to-transparent" />
         <div className="absolute inset-4 rounded-[1.75rem] border border-[#e8cf9e]/30" />
         <div className="relative flex h-full flex-col justify-between p-12">
-          <img src="/brand/logo-full-light.png" alt="Ze Bella" className="w-32" />
+          <Logo light size="lg" className="self-start" />
           <div>
             <p className="text-[0.7rem] font-medium uppercase tracking-[0.32em] text-[#e8cf9e]">Ze Bella Studio</p>
             <h2 className="mt-3 max-w-md text-5xl leading-[1.08] text-white">Run your store, <em className="text-[#e8cf9e]">beautifully.</em></h2>
@@ -52,7 +53,7 @@ export function LoginPage() {
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#c8a46a]/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-gold/20 blur-3xl" />
         <div className="card anim-up relative w-full max-w-[26rem] !p-8 sm:!p-10">
-          <img src="/brand/logo-full.png" alt="Ze Bella" className="mx-auto mb-6 w-24 lg:hidden" />
+          <div className="mb-6 flex justify-center lg:hidden"><Logo /></div>
           <p className="eyebrow">Admin portal</p>
           <h1 className="mt-2 text-4xl">Welcome <em className="text-gold-deep">back</em></h1>
           <hr className="hairline mt-3 w-16" />
