@@ -85,11 +85,44 @@ export function ResourceManager({ cfg }: { cfg: ResourceConfig }) {
     } catch (e) { toast(errMsg(e), 'error') }
   }
 
+  // The column that names a row (not a sort number), and the first image to show beside it.
+  const titleCol = cfg.columns.find((c) => ['name', 'title', 'heading', 'code', 'author'].includes(c.key)) ?? cfg.columns.find((c) => c.key !== 'order') ?? cfg.columns[0]
+  const imgKey = cfg.fields.find((f) => f.type === 'image')?.key
+  const thumb = (r: Rec, cls: string) => imgKey ? (r[imgKey] ? <img src={String(r[imgKey])} alt="" className={`shrink-0 rounded-lg object-cover ${cls}`} /> : <div className={`shrink-0 rounded-lg bg-cream ${cls}`} />) : null
+  const show = (c: ResourceConfig['columns'][number], r: Rec) => (c.render ? c.render(r[c.key], r) : String(r[c.key] ?? '—'))
+
+  const mobileCard = (r: Doc<Rec>) => (
+    <div>
+      <div className="flex items-center gap-3">
+        {thumb(r, 'h-14 w-14')}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-serif text-[1.05rem] text-espresso">{show(titleCol, r)}</p>
+          {cfg.columns.some((c) => c.key === 'slug') && titleCol.key !== 'slug' && <p className="truncate text-xs text-taupe-deep">/{String(r.slug ?? '')}</p>}
+        </div>
+      </div>
+      {cfg.columns.filter((c) => c !== titleCol && c.key !== 'slug').length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-line/70 pt-3">
+          {cfg.columns.filter((c) => c !== titleCol && c.key !== 'slug').map((c) => (
+            <div key={c.key} className="min-w-0"><dt className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-taupe">{c.label}</dt><dd className="mt-0.5 truncate text-[0.84rem]">{show(c, r)}</dd></div>
+          ))}
+        </dl>
+      )}
+      {writable && (
+        <div className="mt-3 flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <IconButton label="Edit" tone="brand" to={`${cfg.path}/${r.id}`}><Pencil size={15} /></IconButton>
+          <IconButton label="Delete" tone="danger" onClick={() => remove(r)}><Trash2 size={15} /></IconButton>
+        </div>
+      )}
+    </div>
+  )
+
   const columns: TableColumn<Doc<Rec>>[] = [
     ...cfg.columns.map((c, i): TableColumn<Doc<Rec>> => ({
       id: c.key, name: c.label, sortable: true, selector: (r) => { const v = r[c.key]; return typeof v === 'number' || typeof v === 'string' ? v : v ? 1 : 0 },
-      grow: i === 0 ? 2 : 1, minWidth: i === 0 ? '180px' : '110px', wrap: true,
-      cell: (r) => (c.render ? c.render(r[c.key], r) : <span className={i === 0 ? 'font-medium' : ''}>{String(r[c.key] ?? '—')}</span>),
+      grow: c === titleCol ? 2 : c.key === 'order' ? 0.3 : 1, minWidth: c === titleCol ? '200px' : c.key === 'order' ? '60px' : '110px', wrap: true,
+      cell: (r) => c === titleCol
+        ? <div className="flex min-w-0 items-center gap-3">{thumb(r, 'h-11 w-11')}<span className="truncate font-medium">{show(c, r)}</span></div>
+        : (c.render ? c.render(r[c.key], r) : <span className={i === 0 ? 'font-medium' : ''}>{String(r[c.key] ?? '—')}</span>),
     })),
     { name: '', right: true, minWidth: '110px', cell: (row) => writable ? (
       <div className="flex gap-1.5">
@@ -102,9 +135,9 @@ export function ResourceManager({ cfg }: { cfg: ResourceConfig }) {
   return (
     <div>
       <PageHeader title={cfg.title} subtitle={cfg.description}
-        actions={writable && <Link to={`${cfg.path}/new`} className="btn btn-solid"><Plus size={16} />New {cfg.singular.toLowerCase()}</Link>} />
+        actions={writable && <Link to={`${cfg.path}/new`} className="btn btn-solid"><Plus size={16} /><span className="hidden sm:inline">New {cfg.singular.toLowerCase()}</span><span className="sm:hidden">New</span></Link>} />
       {error && <ErrorBox message={error} />}
-      <DataTable columns={columns} data={data} loading={loading} onRowClicked={writable ? (r) => nav(`${cfg.path}/${r.id}`) : undefined}
+      <DataTable columns={columns} data={data} loading={loading} mobileCard={mobileCard} onRowClicked={writable ? (r) => nav(`${cfg.path}/${r.id}`) : undefined}
         searchText={(r) => cfg.columns.map((c) => String(r[c.key] ?? '')).join(' ')} searchPlaceholder={`Search ${cfg.title.toLowerCase()}`}
         empty={<Empty title={`No ${cfg.title.toLowerCase()} yet`} text={writable ? `Create your first ${cfg.singular.toLowerCase()} to get started.` : undefined}>{writable && <Link to={`${cfg.path}/new`} className="btn btn-solid">New {cfg.singular.toLowerCase()}</Link>}</Empty>} />
     </div>

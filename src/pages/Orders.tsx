@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, apiList } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { errMsg, fmtDate, formatINR } from '../lib/util'
-import { Check } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { Badge, ErrorBox, Field, PageHeader, Spinner, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { Select, cap } from '../components/Select'
@@ -37,10 +37,10 @@ function Stepper({ status }: { status: string }) {
       {STEPS.map((st, i) => (
         <li key={st} className="flex flex-1 items-center last:flex-none">
           <div className="flex flex-col items-center gap-1.5">
-            <span className={`stepper-dot grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${i < at ? 'bg-gradient-to-br from-emerald-400 to-teal-600 text-white' : i === at ? 'bg-gradient-to-br from-pink-500 to-violet-600 text-white ring-4 ring-pink-200' : 'bg-stone-100 text-taupe'}`}>{i < at ? <Check size={15} /> : i + 1}</span>
-            <span className={`text-[0.7rem] font-medium capitalize ${i <= at ? 'text-ink' : 'text-taupe'}`}>{label(st)}</span>
+            <span className={`stepper-dot grid h-8 w-8 place-items-center rounded-full text-xs font-bold ${i < at ? 'bg-espresso text-[#e8cf9e]' : i === at ? 'bg-gold-deep text-white ring-4 ring-gold-soft' : 'bg-stone-100 text-taupe'}`}>{i < at ? <Check size={15} /> : i + 1}</span>
+            <span className={`text-center text-[0.62rem] font-medium capitalize leading-tight sm:text-[0.7rem] ${i === at ? 'block' : 'hidden sm:block'} ${i <= at ? 'text-ink' : 'text-taupe'}`}>{label(st)}</span>
           </div>
-          {i < STEPS.length - 1 && <span className={`mx-2 mb-5 h-0.5 flex-1 rounded ${i < at ? 'bg-emerald-400' : 'bg-stone-200'}`} />}
+          {i < STEPS.length - 1 && <span className={`mx-1 mb-5 h-0.5 flex-1 rounded sm:mx-2 ${i < at ? 'bg-champagne' : 'bg-stone-200'}`} />}
         </li>
       ))}
     </ol>
@@ -121,7 +121,7 @@ export function OrderDetailPage() {
 
   return (
     <div>
-      <PageHeader sticky title={o.id} subtitle={`Placed ${fmtDate(o.createdAt)}`} actions={<Link to="/orders" className="btn">← Back</Link>} />
+      <PageHeader sticky title={o.id} subtitle={`Placed ${fmtDate(o.createdAt)} · ${formatINR(o.total)}`} back={<Link to="/orders" className="link inline-flex items-center gap-1 text-sm"><ArrowLeft size={14} />All orders</Link>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <Badge tone={payTone(o.paymentStatus)}>payment: {label(o.paymentStatus)}</Badge>
         <Badge>fulfilment: {label(o.fulfillmentStatus)}</Badge>
@@ -137,8 +137,8 @@ export function OrderDetailPage() {
             <ul className="divide-y divide-line">
               {o.items.map((i) => (
                 <li key={i.productId + i.variantId} className="flex items-center gap-3 py-3 text-sm">
-                  {i.image && <img src={i.image} alt="" className="h-16 w-12 object-cover" />}
-                  <div className="flex-1"><b>{i.name}</b><div className="text-xs text-taupe-deep">{i.sku} · {[i.size, i.color].filter(Boolean).join(' / ')} · {formatINR(i.unitPrice)} × {i.quantity}</div></div>
+                  {i.image && <img src={i.image} alt="" className="h-20 w-[3.75rem] shrink-0 rounded-lg object-cover object-top" />}
+                  <div className="min-w-0 flex-1"><p className="font-serif text-[1rem] text-espresso">{i.name}</p><div className="text-xs text-taupe-deep">{i.sku} · {[i.size, i.color].filter(Boolean).join(' / ')} · {formatINR(i.unitPrice)} × {i.quantity}</div></div>
                   <b>{formatINR(i.lineTotal)}</b>
                 </li>
               ))}
