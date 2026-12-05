@@ -55,6 +55,8 @@ const CategoriesPage = L(() => import("./pages/resources"), "CategoriesPage")
 const CollectionsPage = L(() => import("./pages/resources"), "CollectionsPage")
 const CouponsPage = L(() => import("./pages/resources"), "CouponsPage")
 const BannersPage = L(() => import("./pages/resources"), "BannersPage")
+const AdvertisementsPage = L(() => import("./pages/resources"), "AdvertisementsPage")
+const AdvertisementEditPage = L(() => import("./pages/resources"), "AdvertisementEditPage")
 const TestimonialsPage = L(() => import("./pages/resources"), "TestimonialsPage")
 const CategoryEditPage = L(() => import("./pages/resources"), "CategoryEditPage")
 const CollectionEditPage = L(() => import("./pages/resources"), "CollectionEditPage")
@@ -212,6 +214,9 @@ export default function App() {
                 <Route path="customers" element={<Need perm="customers:read"><CustomersPage /></Need>} />
                 <Route path="customers/:uid" element={<Need perm="customers:read"><CustomerDetailPage /></Need>} />
                 <Route path="content" element={<Need perm="content:write"><ContentPage /></Need>} />
+                <Route path="advertisements" element={<Need perm="content:write"><AdvertisementsPage /></Need>} />
+                <Route path="advertisements/new" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
+                <Route path="advertisements/:id" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
                 <Route path="banners" element={<Need perm="content:write"><BannersPage /></Need>} />
                 <Route path="banners/new" element={<Need perm="content:write"><BannerEditPage /></Need>} />
                 <Route path="banners/:id" element={<Need perm="content:write"><BannerEditPage /></Need>} />

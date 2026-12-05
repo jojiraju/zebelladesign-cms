@@ -30,6 +30,23 @@ const collectionCfg: ResourceConfig = {
   defaults: { ...category.defaults, featured: false },
 }
 
+const advertisements: ResourceConfig = {
+  endpoint: '/api/admin/advertisements', path: '/advertisements', title: 'Advertisements', singular: 'Advertisement', permission: 'content:write',
+  description: 'Offer pictures in the homepage advertisement carousel. Put the offer text in the image itself: desktop about 2170 × 725 px (3 : 1), mobile 1080 × 1350 px (4 : 5). Only published ads inside their dates are shown; with none, the carousel is hidden.',
+  defaults: { title: '', desktopImage: '', mobileImage: '', href: '', status: 'draft', startsAt: '', endsAt: '', order: 0 },
+  fields: [
+    { key: 'title', label: 'Title', type: 'text', required: true, hint: 'Describes the picture for screen readers, e.g. “Style more, spend less — up to 50% off”. Not shown on the page.' },
+    { key: 'href', label: 'Link', type: 'text', hint: 'Where a tap goes, e.g. /shop or /collections/festive-wear. Leave empty for no link.' },
+    { key: 'desktopImage', label: 'Desktop image (3 : 1)', type: 'image', folder: 'content/ads' },
+    { key: 'mobileImage', label: 'Mobile image (4 : 5)', type: 'image', folder: 'content/ads' },
+    { key: 'status', label: 'Status', type: 'select', options: [['draft', 'Draft'], ['published', 'Published']] },
+    { key: 'order', label: 'Order', type: 'number' },
+    { key: 'startsAt', label: 'Starts', type: 'datetime' },
+    { key: 'endsAt', label: 'Ends', type: 'datetime' },
+  ],
+  columns: [{ key: 'title', label: 'Title' }, { key: 'href', label: 'Link' }, { key: 'status', label: 'Status', render: status }, { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol }],
+}
+
 const banners: ResourceConfig = {
   endpoint: '/api/admin/banners', path: '/banners', title: 'Banners', singular: 'Banner', permission: 'content:write',
   description: 'Promotional editorial banners on the homepage. Only published banners inside their date range are shown.',
@@ -100,10 +117,12 @@ const coupons: ResourceConfig = {
 export const CategoriesPage = () => <ResourceManager cfg={category} />
 export const CollectionsPage = () => <ResourceManager cfg={collectionCfg} />
 export const BannersPage = () => <ResourceManager cfg={banners} />
+export const AdvertisementsPage = () => <ResourceManager cfg={advertisements} />
 export const TestimonialsPage = () => <ResourceManager cfg={testimonials} />
 export const CouponsPage = () => <ResourceManager cfg={coupons} />
 export const CategoryEditPage = () => <ResourceEditor cfg={category} />
 export const CollectionEditPage = () => <ResourceEditor cfg={collectionCfg} />
 export const BannerEditPage = () => <ResourceEditor cfg={banners} />
+export const AdvertisementEditPage = () => <ResourceEditor cfg={advertisements} />
 export const TestimonialEditPage = () => <ResourceEditor cfg={testimonials} />
 export const CouponEditPage = () => <ResourceEditor cfg={coupons} />

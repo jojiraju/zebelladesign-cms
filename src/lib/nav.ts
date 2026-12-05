@@ -1,4 +1,4 @@
-import { BarChart3, Boxes, ClipboardList, FileText, FolderTree, Gift, Image, LayoutGrid, Mail, MessageSquareQuote, Package, ScrollText, Settings, Shirt, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, Boxes, ClipboardList, FileText, FolderTree, Gift, Image, LayoutGrid, Mail, Megaphone, MessageSquareQuote, Package, ScrollText, Settings, Shirt, Users, type LucideIcon } from 'lucide-react'
 import type { Permission } from './permissions'
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm?: Permission }
@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { to: '/coupons', label: 'Coupons', icon: Gift, perm: 'coupons:write' },
   { to: '/customers', label: 'Customers', icon: Users, perm: 'customers:read' },
   { to: '/content', label: 'Homepage', icon: FileText, perm: 'content:write' },
+  { to: '/advertisements', label: 'Advertisements', icon: Megaphone, perm: 'content:write' },
   { to: '/banners', label: 'Banners', icon: Image, perm: 'content:write' },
   { to: '/testimonials', label: 'Testimonials', icon: MessageSquareQuote, perm: 'content:write' },
   { to: '/newsletter', label: 'Newsletter', icon: Mail, perm: 'roles:manage' },
@@ -25,7 +26,7 @@ export const GROUPS: { title: string; paths: string[] }[] = [
   { title: 'Overview', paths: ['/'] },
   { title: 'Sales', paths: ['/orders', '/customers', '/coupons'] },
   { title: 'Catalogue', paths: ['/products', '/categories', '/collections', '/inventory'] },
-  { title: 'Storefront', paths: ['/content', '/banners', '/testimonials', '/newsletter', '/settings'] },
+  { title: 'Storefront', paths: ['/content', '/advertisements', '/banners', '/testimonials', '/newsletter', '/settings'] },
   { title: 'Insights', paths: ['/analytics', '/audit-logs'] },
 ]
 
