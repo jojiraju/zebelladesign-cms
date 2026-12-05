@@ -4,6 +4,8 @@ import { resolveRange, ymd, type Range, type RangeSel } from '../lib/reports'
 import { exportXlsx, type Col, type ColType, type SheetDef } from '../lib/excel'
 import { formatINR, fmtDate } from '../lib/util'
 import { useToast } from './ui'
+import { Tip } from './Tip'
+import { DatePicker } from './DatePicker'
 
 /* ---------- context so every card can name its Excel file after the period ---------- */
 export const ReportCtx = createContext<{ range: Range; scope: string }>({ range: resolveRange({ preset: 'month', from: '', to: '' }), scope: 'report' })
@@ -27,9 +29,11 @@ export function useExport() {
 export function ExportButton({ title, sheets, label = 'Excel', solid = false }: { title: string; sheets: SheetDef[]; label?: string; solid?: boolean }) {
   const { busy, run } = useExport()
   return (
-    <button type="button" disabled={busy} onClick={() => void run(title, sheets)} className={`btn btn-sm ${solid ? 'btn-solid' : ''}`} title="Download as Excel">
-      {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}{label}
-    </button>
+    <Tip title="Download as Excel" wrap>
+      <button type="button" disabled={busy} onClick={() => void run(title, sheets)} className={`btn btn-sm ${solid ? 'btn-solid' : ''}`}>
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}{label}
+      </button>
+    </Tip>
   )
 }
 
@@ -49,9 +53,9 @@ export function DateRangeBar({ sel, onChange, range, right }: { sel: RangeSel; o
       </div>
       {sel.preset === 'custom' && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <input aria-label="From date" type="date" className="field !min-h-9 !w-auto !py-1" max={today} value={sel.from} onChange={(e) => onChange({ ...sel, from: e.target.value })} />
+          <DatePicker compact ariaLabel="From date" max={today} value={sel.from} onChange={(v) => onChange({ ...sel, from: v })} />
           <span className="text-taupe-deep">to</span>
-          <input aria-label="To date" type="date" className="field !min-h-9 !w-auto !py-1" max={today} min={sel.from} value={sel.to} onChange={(e) => onChange({ ...sel, to: e.target.value })} />
+          <DatePicker compact ariaLabel="To date" max={today} min={sel.from} value={sel.to} onChange={(v) => onChange({ ...sel, to: v })} />
         </div>
       )}
       <p className="text-xs text-taupe-deep"><b className="text-ink">{range.label}</b></p>

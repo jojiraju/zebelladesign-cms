@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Strikethrough, Underline as UnderlineIcon, Undo2, Unlink } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
+import { Tip } from './Tip'
 
 /** Legacy plain-text values (no tags) become paragraphs so old content opens correctly in the editor. */
 function toHtml(v: string): string {
@@ -15,7 +16,7 @@ function toHtml(v: string): string {
 }
 
 function Btn({ label, active, disabled, onClick, children }: { label: string; active?: boolean; disabled?: boolean; onClick(): void; children: React.ReactNode }) {
-  return <button type="button" className="rte-btn" title={label} aria-label={label} aria-pressed={!!active} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+  return <Tip title={label} wrap><button type="button" className="rte-btn" aria-label={label} aria-pressed={!!active} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button></Tip>
 }
 
 function Toolbar({ editor }: { editor: Editor }) {

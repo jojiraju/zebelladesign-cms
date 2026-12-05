@@ -1,4 +1,5 @@
 import { Select } from './Select'
+import { DatePicker } from './DatePicker'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useList, type Doc } from '../lib/hooks'
@@ -216,8 +217,9 @@ export function ResourceEditor({ cfg }: { cfg: ResourceConfig }) {
     return (
       <Field key={f.key} label={f.label} hint={'hint' in f ? f.hint : undefined} className={wide ? wideCls : ''}>
         {f.type === 'textarea' ? <textarea rows={f.key.startsWith('seo') ? 3 : 5} className="field" value={String(v ?? '')} onChange={(e) => set(f.key, e.target.value)} />
+          : f.type === 'datetime' ? <DatePicker withTime ariaLabel={f.label} value={String(v ?? '')} onChange={(x) => set(f.key, x)} />
           : f.type === 'select' ? <Select label={f.label} value={String(v ?? '')} onChange={(x) => set(f.key, x)} options={f.options.map(([value, label]) => ({ value, label }))} />
-          : <input className="field" type={f.type === 'datetime' ? 'datetime-local' : f.type === 'number' || f.type === 'money' ? 'number' : 'text'} step={f.type === 'money' ? '0.01' : undefined} min={f.type === 'money' || f.type === 'number' ? 0 : undefined}
+          : <input className="field" type={f.type === 'number' || f.type === 'money' ? 'number' : 'text'} step={f.type === 'money' ? '0.01' : undefined} min={f.type === 'money' || f.type === 'number' ? 0 : undefined}
               value={String(v ?? '')} onChange={(e) => {
                 set(f.key, e.target.value)
                 if (isNew && cfg.slugFrom === f.key && 'slug' in form) set('slug', slugify(e.target.value))

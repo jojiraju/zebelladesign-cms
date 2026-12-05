@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { errMsg } from '../lib/util'
 import { useToast } from './ui'
+import { Tip } from './Tip'
 
 export interface Img { url: string; path?: string; alt?: string }
 
@@ -80,9 +81,9 @@ export function GalleryEditor({ images, onChange, folder }: { images: Img[]; onC
               <img src={img.url} alt={img.alt ?? ''} className="aspect-[3/4] w-full object-cover transition duration-300 group-hover:scale-105" />
               {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-espresso px-2.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-[#e8cf9e] shadow">Cover</span>}
               <div className="absolute inset-x-0 bottom-0 flex translate-y-full justify-between bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 text-white transition group-hover:translate-y-0 group-focus-within:translate-y-0">
-                <button type="button" aria-label="Move earlier" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowLeft size={15} /></button>
-                <button type="button" aria-label="Remove image" onClick={() => onChange(images.filter((_, k) => k !== i))} className="grid h-8 w-8 place-items-center rounded-lg bg-red-500/80 hover:bg-red-500"><Trash2 size={15} /></button>
-                <button type="button" aria-label="Move later" onClick={() => move(i, 1)} disabled={i === images.length - 1} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowRight size={15} /></button>
+                <Tip title="Move earlier" wrap><button type="button" aria-label="Move earlier" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowLeft size={15} /></button></Tip>
+                <Tip title="Remove image"><button type="button" aria-label="Remove image" onClick={() => onChange(images.filter((_, k) => k !== i))} className="grid h-8 w-8 place-items-center rounded-lg bg-red-500/80 hover:bg-red-500"><Trash2 size={15} /></button></Tip>
+                <Tip title="Move later" wrap><button type="button" aria-label="Move later" onClick={() => move(i, 1)} disabled={i === images.length - 1} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowRight size={15} /></button></Tip>
               </div>
             </li>
           ))}

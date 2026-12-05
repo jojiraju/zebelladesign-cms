@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, apiList } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { errMsg, fmtDate, formatINR } from '../lib/util'
-import { ArrowLeft, Check, Copy, Mail, Phone, User } from 'lucide-react'
-import { Badge, ErrorBox, Field, Meta, PageHeader, Spinner, StatStrip, Tabs, useToast } from '../components/ui'
+import { ArrowLeft, Check, Copy, Eye, Mail, Phone, User } from 'lucide-react'
+import { Badge, ErrorBox, Field, IconButton, Meta, PageHeader, Spinner, StatStrip, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { Select, cap } from '../components/Select'
 
@@ -72,6 +72,7 @@ export function OrdersPage() {
     { id: 'payment', name: 'Payment', sortable: true, selector: (o) => o.paymentStatus, minWidth: '130px', cell: (o) => <Badge tone={payTone(o.paymentStatus)}>{label(o.paymentStatus)}</Badge> },
     { id: 'fulfilment', name: 'Fulfilment', sortable: true, selector: (o) => o.fulfillmentStatus, minWidth: '130px', cell: (o) => <Badge tone={o.fulfillmentStatus === 'delivered' ? 'ok' : o.fulfillmentStatus === 'cancelled' ? 'bad' : 'brand'}>{label(o.fulfillmentStatus)}</Badge> },
     { id: 'total', name: 'Total', sortable: true, right: true, selector: (o) => o.total, minWidth: '110px', cell: (o) => <b>{formatINR(o.total)}</b> },
+    { id: 'actions', width: '96px', cell: (o) => <IconButton label={`View order ${o.id}`} to={`/orders/${o.id}`} tone="brand"><Eye size={15} /></IconButton> },
   ]
 
   return (

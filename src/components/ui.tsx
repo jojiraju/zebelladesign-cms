@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { isTopLevel, sectionFor } from '../lib/nav'
+import { Tip } from './Tip'
 import { AlertCircle, CheckCircle2, Inbox, Loader2, X, type LucideIcon } from 'lucide-react'
 
 export function PageHeader({ title, subtitle, actions, sticky = false, back }: { title: string; subtitle?: string; actions?: ReactNode; sticky?: boolean; back?: ReactNode }) {
@@ -119,9 +120,13 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 /** Small square icon button for table row actions. */
 export function IconButton({ label, onClick, to, tone = 'default', children }: { label: string; onClick?(): void; to?: string; tone?: 'default' | 'danger' | 'brand'; children: ReactNode }) {
   const cls = `grid h-8 w-8 place-items-center rounded-lg border transition ${tone === 'danger' ? 'border-red-100 text-danger hover:bg-[#fbeeec]' : tone === 'brand' ? 'border-gold/30 bg-gold-soft text-gold-deep hover:bg-gold/20' : 'border-line text-taupe-deep hover:bg-ivory hover:text-ink'}`
-  return to
-    ? <Link to={to} title={label} aria-label={label} className={cls} onClick={(e) => e.stopPropagation()}>{children}</Link>
-    : <button type="button" title={label} aria-label={label} className={cls} onClick={(e) => { e.stopPropagation(); onClick?.() }}>{children}</button>
+  return (
+    <Tip title={label}>
+      {to
+        ? <Link to={to} aria-label={label} className={cls} onClick={(e) => e.stopPropagation()}>{children}</Link>
+        : <button type="button" aria-label={label} className={cls} onClick={(e) => { e.stopPropagation(); onClick?.() }}>{children}</button>}
+    </Tip>
+  )
 }
 
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
@@ -137,7 +142,7 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
         <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#c8a46a] via-[#8f3a55] to-[#c8a46a]" />
         <div className="mb-5 flex items-center justify-between gap-4 border-b border-line/70 pb-4">
           <h2 className="text-xl">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="btn btn-ghost btn-icon"><X size={18} /></button>
+          <Tip title="Close"><button onClick={onClose} aria-label="Close" className="btn btn-ghost btn-icon"><X size={18} /></button></Tip>
         </div>
         {children}
       </div>

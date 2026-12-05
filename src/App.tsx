@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './lib/auth'
 import type { Permission } from './lib/permissions'
 import { Spinner, ToastProvider } from './components/ui'
 import { Logo } from './components/Logo'
+import { Tip } from './components/Tip'
 import { LoginPage, NoAccessPage } from './pages/Login'
 
 interface EBProps { children: ReactNode }
@@ -113,7 +114,7 @@ function Shell() {
       <div className="flex items-center gap-3 rounded-lg p-2">
         <div className="avatar h-9 w-9 text-sm">{initial}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-[0.8rem] font-medium text-white">{user?.email}</p><p className="text-xs capitalize text-ivory/50">{role}</p></div>
-        <button onClick={() => logout()} aria-label="Sign out" title="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button>
+        <Tip title="Sign out"><button onClick={() => logout()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
       </div>
     </div>
   )
@@ -127,7 +128,7 @@ function Shell() {
 
       {/* phone / tablet header */}
       <header className="mobile-bar sticky top-0 z-30 flex h-14 items-center justify-between px-3 lg:hidden">
-        <button aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-full text-ivory/90 hover:bg-white/10"><Menu size={20} /></button>
+        <Tip title="Menu" placement="bottom"><button aria-label="Open menu" onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-full text-ivory/90 hover:bg-white/10"><Menu size={20} /></button></Tip>
         <Logo light size="sm" to="/" />
         <div className="avatar h-8 w-8 text-xs" aria-hidden>{initial}</div>
       </header>
@@ -138,7 +139,7 @@ function Shell() {
           <div className="side drawer absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col shadow-2xl">
             <div className="flex items-center justify-between px-5 pb-2 pt-5">
               <Logo light size="sm" />
-              <button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full text-ivory hover:bg-white/10"><X size={20} /></button>
+              <Tip title="Close menu" placement="bottom"><button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full text-ivory hover:bg-white/10"><X size={20} /></button></Tip>
             </div>
             <hr className="hairline mx-5 w-16" />
             {nav}

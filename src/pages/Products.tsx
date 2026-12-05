@@ -8,6 +8,7 @@ import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Im
 import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, Switch, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
+import { Tip } from '../components/Tip'
 import { Select } from '../components/Select'
 import { GalleryEditor, VideoField, type Img } from '../components/ImageUploader'
 
@@ -126,8 +127,8 @@ export function ProductsPage() {
       <DataTable columns={columns} data={rows} loading={loading} searchText={(p) => `${p.name} ${p.sku}`} searchPlaceholder="Search name or SKU" onRowClicked={(p) => nav(`/products/${p.id}`)}
         mobileCard={mobileCard} view={layout === 'grid' ? lookbook : undefined} perPage={layout === 'grid' ? 1000 : 10}
         filters={<div className="seg !hidden md:!inline-flex" role="group" aria-label="Layout">
-          <button type="button" aria-pressed={layout === 'grid'} aria-label="Lookbook grid" title="Lookbook grid" onClick={() => setLayout('grid')}><LayoutGrid size={16} /></button>
-          <button type="button" aria-pressed={layout === 'list'} aria-label="Table" title="Table" onClick={() => setLayout('list')}><List size={16} /></button>
+          <Tip title="Lookbook grid"><button type="button" aria-pressed={layout === 'grid'} aria-label="Lookbook grid" onClick={() => setLayout('grid')}><LayoutGrid size={16} /></button></Tip>
+          <Tip title="Table"><button type="button" aria-pressed={layout === 'list'} aria-label="Table" onClick={() => setLayout('list')}><List size={16} /></button></Tip>
         </div>}
         empty={data.length ? 'No products match.' : <Empty title="No products yet" text="Add your first product to start selling. Upload photography, set sizes and stock, then publish.">{writable && <Link to="/products/new" className="btn btn-solid">Add your first product</Link>}</Empty>} />
     </div>
@@ -313,7 +314,7 @@ export function ProductEditorPage() {
                         <td className="td">
                           {isNew
                             ? <input type="number" min={0} className="field !min-h-9 w-24" value={v.stock} onChange={(e) => patchVariant(v.id, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
-                            : <span title="Adjust on the Inventory page">{v.stock} <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span>}
+                            : <Tip title="Adjust on the Inventory page"><span>{v.stock} <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span></Tip>}
                         </td>
                       </tr>
                     ))}
