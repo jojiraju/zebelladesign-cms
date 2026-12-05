@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
 import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, Switch, Tabs, useToast } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, Switch, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
 import { Select } from '../components/Select'
@@ -31,10 +31,18 @@ export function ProductsPage() {
   const [layout, setLayoutState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('zb.products.layout') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
   const setLayout = (v: 'grid' | 'list') => { setLayoutState(v); try { localStorage.setItem('zb.products.layout', v) } catch { /* private mode */ } }
   const nav = useNavigate()
+  const [focus, setFocus] = useState<'' | 'low' | 'out' | 'reel'>('')
+  const isLow = (p: Product) => { const n = totalStock(p); return n > 0 && n <= p.lowStockThreshold }
+  const isOut = (p: Product) => totalStock(p) <= 0
   const rows = useMemo(
-    () => data.filter((p) => status === 'all' || p.status === status).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
-    [data, status],
+    () => data
+      .filter((p) => status === 'all' || p.status === status)
+      .filter((p) => !focus || (focus === 'low' ? isLow(p) : focus === 'out' ? isOut(p) : !!p.videoUrl))
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+    [data, status, focus], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  const live = data.filter((p) => p.status !== 'archived')
+  const toggle = (f: typeof focus) => setFocus((x) => (x === f ? '' : f))
   const writable = can('catalog:write')
 
   async function setProductStatus(id: string, next: Product['status']) {
@@ -107,6 +115,13 @@ export function ProductsPage() {
     <div>
       <PageHeader title="Products" subtitle={`${data.length} pieces in the collection`} actions={writable && <Link to="/products/new" className="btn btn-solid"><Plus size={16} /><span className="hidden sm:inline">New product</span><span className="sm:hidden">New</span></Link>} />
       {error && <ErrorBox message={error} />}
+      <StatStrip stats={[
+        { label: 'On the storefront', value: data.filter((p) => p.status === 'published').length, hint: `${data.filter((p) => p.status === 'draft').length} drafts waiting`, tone: 'ok' },
+        { label: 'Low stock', value: live.filter(isLow).length, hint: 'Tap to show', tone: 'warn', active: focus === 'low', onClick: () => toggle('low') },
+        { label: 'Sold out', value: live.filter(isOut).length, hint: 'Tap to show', tone: 'bad', active: focus === 'out', onClick: () => toggle('out') },
+        { label: 'With a reel', value: live.filter((p) => p.videoUrl).length, hint: 'Shop From Reels', tone: 'brand', active: focus === 'reel', onClick: () => toggle('reel') },
+        { label: 'Units available', value: live.reduce((n, p) => n + Math.max(0, totalStock(p)), 0).toLocaleString('en-IN'), hint: `${live.length} live pieces` },
+      ]} />
       <Tabs value={status} onChange={setStatus} items={(['all', 'published', 'draft', 'archived'] as const).map((v) => ({ value: v, label: v === 'all' ? 'All' : v[0].toUpperCase() + v.slice(1), count: v === 'all' ? data.length : data.filter((x) => x.status === v).length }))} />
       <DataTable columns={columns} data={rows} loading={loading} searchText={(p) => `${p.name} ${p.sku}`} searchPlaceholder="Search name or SKU" onRowClicked={(p) => nav(`/products/${p.id}`)}
         mobileCard={mobileCard} view={layout === 'grid' ? lookbook : undefined} perPage={layout === 'grid' ? 1000 : 10}

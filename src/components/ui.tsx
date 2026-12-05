@@ -169,3 +169,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(ToastCtx)
+
+export interface Stat { label: string; value: ReactNode; hint?: string; tone?: 'ok' | 'warn' | 'bad' | 'brand' | 'neutral'; active?: boolean; onClick?(): void }
+
+/** Row of headline figures above a list. Clickable stats act as quick filters. Scrolls sideways on phones. */
+export function StatStrip({ stats }: { stats: Stat[] }) {
+  return (
+    <div className="stat-strip -mx-4 mb-5 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:overflow-visible sm:px-0" style={{ gridTemplateColumns: `repeat(${Math.min(stats.length, 5)}, minmax(0, 1fr))` }}>
+      {stats.map((s) => {
+        const body = (
+          <>
+            <span className="stat-dot" data-tone={s.tone ?? 'neutral'} aria-hidden />
+            <span className="block text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-taupe-deep">{s.label}</span>
+            <span className="mt-1.5 block font-serif text-[1.65rem] leading-none text-espresso">{s.value}</span>
+            {s.hint && <span className="mt-1.5 block truncate text-xs text-taupe-deep">{s.hint}</span>}
+          </>
+        )
+        return s.onClick
+          ? <button key={s.label} type="button" onClick={s.onClick} aria-pressed={!!s.active} className="stat text-left">{body}</button>
+          : <div key={s.label} className="stat">{body}</div>
+      })}
+    </div>
+  )
+}
+
+/** Small label / value list used on detail and editor side panels. */
+export function Meta({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="divide-y divide-line/70 text-sm">
+      {items.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-4 py-2"><dt className="text-taupe-deep">{k}</dt><dd className="min-w-0 truncate text-right font-medium text-ink">{v}</dd></div>)}
+    </dl>
+  )
+}
