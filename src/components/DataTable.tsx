@@ -9,12 +9,12 @@ export type { TableColumn }
 const styles: TableStyles = {
   table: { style: { backgroundColor: 'transparent' } },
   headRow: { style: { minHeight: '46px', backgroundColor: '#faf5f1', borderBottom: '1px solid #ebe2e4' } },
-  headCells: { style: { fontSize: '.66rem', fontWeight: 600, color: '#6b5c62', textTransform: 'uppercase', letterSpacing: '.16em', paddingLeft: '18px', paddingRight: '8px' } },
+  headCells: { style: { fontSize: '.66rem', fontWeight: 600, color: '#6b5c62', textTransform: 'uppercase', letterSpacing: '.16em', paddingLeft: '18px', paddingRight: '16px' } },
   rows: {
     style: { minHeight: '64px', fontSize: '.86rem', color: '#2b2124', backgroundColor: 'transparent', borderBottomColor: '#f1e9eb' },
     highlightOnHoverStyle: { backgroundColor: '#fcf7f4', outline: 'none', transitionDuration: '0.1s', borderBottomColor: '#f1e9eb' },
   },
-  cells: { style: { paddingLeft: '18px', paddingRight: '8px', paddingTop: '10px', paddingBottom: '10px' } },
+  cells: { style: { paddingLeft: '18px', paddingRight: '16px', paddingTop: '10px', paddingBottom: '10px' } },
   pagination: { style: { borderTop: '1px solid #ebe2e4', fontSize: '.8rem', minHeight: '54px', color: '#6b5c62', backgroundColor: '#fff' } },
 }
 
@@ -89,6 +89,9 @@ export function DataTable<T>({ columns, data, loading, searchText, searchPlaceho
     })
   }, [rows, columns, defaultSortFieldId, defaultSortAsc])
 
+  // Unnamed columns hold row buttons: give them an "Actions" header, right-aligned over the buttons.
+  const tableColumns = useMemo(() => columns.map((c) => (c.name ? c : { ...c, name: 'Actions', right: true, style: { justifyContent: 'flex-end' } })), [columns])
+
   const nothing = <div className="px-4 py-14 text-center text-sm text-taupe-deep">{empty ?? 'Nothing to show.'}</div>
   const visible = paginate ? sorted.slice(0, shown) : sorted
 
@@ -130,7 +133,7 @@ export function DataTable<T>({ columns, data, loading, searchText, searchPlaceho
         ) : (
           <div className="dt-wrap">
             <RDT<T>
-              columns={columns} data={rows} customStyles={styles}
+              columns={tableColumns} data={rows} customStyles={styles}
               pagination={paginate} paginationPerPage={perPage} paginationRowsPerPageOptions={[10, 25, 50, 100]}
               highlightOnHover pointerOnHover={!!onRowClicked} onRowClicked={onRowClicked}
               defaultSortFieldId={defaultSortFieldId} defaultSortAsc={defaultSortAsc}
