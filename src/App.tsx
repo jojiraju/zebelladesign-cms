@@ -67,6 +67,7 @@ const InventoryAdjustPage = L(() => import("./pages/Inventory"), "InventoryAdjus
 const InventoryHistoryPage = L(() => import("./pages/Inventory"), "InventoryHistoryPage")
 const CustomerDetailPage = L(() => import("./pages/Customers"), "CustomerDetailPage")
 const NewsletterPage = L(() => import("./pages/Misc"), "NewsletterPage")
+const MessagesPage = lazy(() => import("./pages/Messages"))
 const AuditLogsPage = L(() => import("./pages/Misc"), "AuditLogsPage")
 
 function Shell() {
@@ -224,6 +225,7 @@ export default function App() {
                 <Route path="testimonials/new" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="testimonials/:id" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="newsletter" element={<Need perm="roles:manage"><NewsletterPage /></Need>} />
+          <Route path="messages" element={<Need perm="content:write"><MessagesPage /></Need>} />
                 <Route path="analytics" element={<Need perm="analytics:read"><Analytics /></Need>} />
                 <Route path="settings" element={<Need perm="content:write"><SettingsPage /></Need>} />
                 <Route path="audit-logs" element={<Need perm="audit:read"><AuditLogsPage /></Need>} />
