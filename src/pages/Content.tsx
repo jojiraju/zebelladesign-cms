@@ -32,7 +32,7 @@ export default function ContentPage() {
             <Field label="Small label"><input className="field" value={d.brandStory.eyebrow ?? ''} onChange={(e) => set('brandStory', { ...d.brandStory, eyebrow: e.target.value })} /></Field>
             <Field label="Heading"><input className="field" value={d.brandStory.heading ?? ''} onChange={(e) => set('brandStory', { ...d.brandStory, heading: e.target.value })} /></Field>
             <RichField label="Story" className="sm:col-span-2" minHeight="10rem" value={d.brandStory.body ?? ''} onChange={(v) => set('brandStory', { ...d.brandStory, body: v })} placeholder="Tell the Zebella story…" />
-            <div className="sm:col-span-2"><SingleImage label="Image" folder="content/story" value={d.brandStory.imageUrl} onChange={(u) => set('brandStory', { ...d.brandStory, imageUrl: u })} /></div>
+            <div className="sm:col-span-2"><SingleImage label="Image (1200 × 1500 px, portrait 4 : 5)" hint="Shown in an arch-shaped frame with a rounded top, so keep the face away from the top corners." folder="content/story" value={d.brandStory.imageUrl} onChange={(u) => set('brandStory', { ...d.brandStory, imageUrl: u })} /></div>
             <div className="sm:col-span-2">
               <span className="label">Highlights (design philosophy, detail, fabric, experience…)</span>
               <RepeatList<{ title: string; text: string }> items={d.brandStory.points ?? []} max={4} addLabel="Add highlight" blank={{ title: '', text: '' }} onChange={(v) => set('brandStory', { ...d.brandStory, points: v })}

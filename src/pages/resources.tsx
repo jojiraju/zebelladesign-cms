@@ -15,7 +15,8 @@ const category: ResourceConfig = {
     { key: 'name', label: 'Name', type: 'text', required: true },
     { key: 'slug', label: 'URL slug', type: 'text', required: true, hint: 'Lower-case, used in /categories/<slug>. Cannot change after creation.' },
     { key: 'description', label: 'Description', type: 'textarea' },
-    { key: 'imageUrl', label: 'Image', type: 'image', folder: 'categories' },
+    { key: 'imageUrl', label: 'Image (1200 × 1500 px, portrait 4 : 5)', type: 'image', folder: 'categories',
+      hint: 'Shown portrait on mobile, as a square on the homepage, and wide beside the title on desktop. The website trims the edges to fit, starting from the top, so keep the face and outfit in the upper middle.' },
     { key: 'order', label: 'Display order', type: 'number' },
     { key: 'visible', label: 'Visible on storefront', type: 'bool' },
     { key: 'seoTitle', label: 'SEO title', type: 'text' },
@@ -33,13 +34,15 @@ const collectionCfg: ResourceConfig = {
 
 const advertisements: ResourceConfig = {
   endpoint: '/api/admin/advertisements', path: '/advertisements', title: 'Advertisements', singular: 'Advertisement', permission: 'content:write',
-  description: 'Offer pictures in the homepage advertisement carousel. Put the offer text in the image itself: desktop about 2170 × 725 px (3 : 1), mobile 1080 × 1350 px (4 : 5). Only published ads inside their dates are shown; with none, the carousel is hidden.',
+  description: 'Offer pictures in the homepage advertisement carousel. Put the offer text in the image itself. Only published ads inside their dates are shown; with none, the carousel is hidden.',
   defaults: { title: '', desktopImage: '', mobileImage: '', href: '', status: 'draft', startsAt: '', endsAt: '', order: 0 },
   fields: [
     { key: 'title', label: 'Title', type: 'text', required: true, hint: 'Describes the picture for screen readers, e.g. “Style more, spend less — up to 50% off”. Not shown on the page.' },
     { key: 'href', label: 'Link', type: 'text', hint: 'Where a tap goes, e.g. /shop or /collections/festive-wear. Leave empty for no link.' },
-    { key: 'desktopImage', label: 'Desktop image (3 : 1)', type: 'image', folder: 'content/ads' },
-    { key: 'mobileImage', label: 'Mobile image (4 : 5)', type: 'image', folder: 'content/ads' },
+    { key: 'desktopImage', label: 'Desktop image (2170 × 725 px, 3 : 1)', type: 'image', folder: 'content/ads',
+      hint: 'Shown whole on tablets and computers, so the offer text can go anywhere. Keep about 40 px clear at the edges for the rounded corners.' },
+    { key: 'mobileImage', label: 'Mobile image (1080 × 1350 px, 4 : 5)', type: 'image', folder: 'content/ads',
+      hint: 'Shown whole on phones. Without one, phones show the desktop image, which is small to read.' },
     { key: 'status', label: 'Status', type: 'select', options: [['draft', 'Draft'], ['published', 'Published']] },
     { key: 'order', label: 'Order', type: 'number' },
     { key: 'startsAt', label: 'Starts', type: 'datetime' },

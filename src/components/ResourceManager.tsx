@@ -17,7 +17,7 @@ type Rec = Record<string, unknown>
 export type FieldDef =
   | { key: string; label: string; type: 'text' | 'textarea' | 'number' | 'money' | 'bool' | 'datetime' | 'idlist'; hint?: string; required?: boolean; upper?: boolean }
   | { key: string; label: string; type: 'select'; options: [string, string][]; hint?: string; required?: boolean }
-  | { key: string; label: string; type: 'image'; folder: string }
+  | { key: string; label: string; type: 'image'; folder: string; hint?: string }
 
 /** Values a status column switches between, e.g. `{ on: 'published', off: 'draft', onLabel: 'Published', offLabel: 'Draft' }`. */
 export interface ToggleDef { on: unknown; off: unknown; onLabel: string; offLabel: string }
@@ -269,7 +269,7 @@ export function ResourceEditor({ cfg }: { cfg: ResourceConfig }) {
           </Section>
           {imageFields.length > 0 && (
             <Section title={imageFields.length > 1 ? 'Artwork' : 'Image'} hint={imageFields.length > 1 ? 'Upload a version for each screen size.' : 'Shown on the storefront wherever this appears.'} icon={ImageIcon} tone="violet" className={`grid gap-4 ${imageFields.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-              {imageFields.map((f) => <SingleImage key={f.key} label={f.label} value={form[f.key] as string} folder={f.folder} onChange={(u) => set(f.key, u)} />)}
+              {imageFields.map((f) => <SingleImage key={f.key} label={f.label} hint={f.hint} value={form[f.key] as string} folder={f.folder} onChange={(u) => set(f.key, u)} />)}
             </Section>
           )}
           {seoFields.length > 0 && (

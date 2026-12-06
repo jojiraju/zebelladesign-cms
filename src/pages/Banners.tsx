@@ -25,8 +25,10 @@ export default function BannersPage() {
               blank={{ textInImage: true, heading: '', ctaHref: '/shop' }}
               render={(h, patch) => (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <SingleImage label="Desktop image (landscape, ≥1920px)" folder="content/hero" value={h.imageUrl} onChange={(u) => patch({ imageUrl: u, textInImage: true })} />
-                  <SingleImage label="Mobile image (portrait)" folder="content/hero" value={h.mobileImageUrl} onChange={(u) => patch({ mobileImageUrl: u })} />
+                  <SingleImage label="Desktop image (2700 × 1000 px, 27 : 10)" folder="content/hero" value={h.imageUrl} onChange={(u) => patch({ imageUrl: u, textInImage: true })}
+                    hint="Fills the full width on tablets and computers. Put the text and button in the picture, at least 100 px in from every edge." />
+                  <SingleImage label="Mobile image (1080 × 1920 px, 9 : 16)" folder="content/hero" value={h.mobileImageUrl} onChange={(u) => patch({ mobileImageUrl: u })}
+                    hint="Fills the phone screen. No text in this one: the website writes the description over the bottom, so keep the face and outfit in the top two-thirds." />
                   <Field label="Link" hint="Where visitors go when they tap the banner."><input className="field" placeholder="/shop" value={h.ctaHref ?? ''} onChange={(e) => patch({ ctaHref: e.target.value })} /></Field>
                   <Field label="Image description" hint="Read aloud by screen readers and used by search engines — what the banner says."><input className="field" value={h.heading ?? ''} onChange={(e) => patch({ heading: e.target.value })} /></Field>
                 </div>

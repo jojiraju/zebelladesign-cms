@@ -265,7 +265,8 @@ export function ProductEditorPage() {
           </Section>
 
           <Section title="Images" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
-            <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`} />
+            <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`}
+              hint="Recommended 1200 × 1600 px (portrait 3 : 4), the same size for every photo. Used on phones and computers alike. Keep the outfit centred with a little space around it, because the large view on computers trims a bit from the top and bottom." />
           </Section>
 
           <Section title="Reel" hint="A short video of this piece for Shop From Reels." icon={Clapperboard} tone="rose">
