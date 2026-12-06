@@ -27,7 +27,7 @@ const defaults: Settings = {
 export default function SettingsPage() {
   return (
     <DocEditor<Settings> endpoint="/api/admin/content/settings" title="Store settings" permission="content:write" defaults={defaults}
-      subtitle="Announcements, shipping, tax, contact details, footer, policies and FAQs. Policies are your own legal text — nothing is pre-written.">
+      subtitle="Announcements, shipping, tax, contact details, footer, policies and FAQs. Policies come with starter text you can edit any time.">
       {(d, set) => (
         <>
           <Section title="Announcement bar" icon={Megaphone} tone="amber">
@@ -69,7 +69,7 @@ export default function SettingsPage() {
             <Field label="Consent text"><textarea rows={2} className="field" value={d.newsletter.consent ?? ''} onChange={(e) => set('newsletter', { ...d.newsletter, consent: e.target.value })} /></Field>
           </Section>
 
-          <Section title="Policies" hint="Use the toolbar for headings, lists and links. Have these reviewed for your business before publishing." icon={ScrollText} tone="rose" className="grid gap-4">
+          <Section title="Policies" hint="Edit freely — use the toolbar for headings, lists and links. Changes show on the website as soon as you save." icon={ScrollText} tone="rose" className="grid gap-4">
             {([['shipping', 'Shipping policy'], ['returns', 'Returns & refunds'], ['privacy', 'Privacy policy'], ['terms', 'Terms & conditions']] as const).map(([k, l]) => (
               <RichField key={k} label={l} minHeight="12rem" value={d.policies[k] ?? ''} onChange={(v) => set('policies', { ...d.policies, [k]: v })} placeholder={`Write your ${l.toLowerCase()}…`} />
             ))}

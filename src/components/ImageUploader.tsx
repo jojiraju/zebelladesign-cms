@@ -146,7 +146,7 @@ export function SingleImage({ value, onChange, folder, label }: { value?: string
       <span className="label">{label}</span>
       {value ? (
         <div className="group relative overflow-hidden rounded-xl border border-line bg-cream">
-          <img src={value} alt="" className="h-40 w-full object-cover" />
+          <img src={value} alt="" className="mx-auto h-72 w-full object-contain" />
           <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
             <label className="btn btn-sm cursor-pointer">{busy ? 'Uploading…' : 'Replace'}<input type="file" accept={OK_IMG.join(',')} hidden onChange={(e) => { void pick(Array.from(e.target.files ?? [])); e.target.value = '' }} /></label>
             <button type="button" className="btn btn-sm btn-danger" onClick={() => onChange('')}>Remove</button>
