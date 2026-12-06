@@ -1,9 +1,10 @@
 import { Badge } from '../components/ui'
-import { ResourceEditor, ResourceManager, dateCol, type ResourceConfig } from '../components/ResourceManager'
+import { ResourceEditor, ResourceManager, dateCol, type ResourceConfig, type ToggleDef } from '../components/ResourceManager'
 import { formatINR } from '../lib/util'
 
-const visibility = (v: unknown) => (v ? <Badge tone="ok">Visible</Badge> : <Badge>Hidden</Badge>)
-const status = (v: unknown) => (v === 'published' ? <Badge tone="ok">Published</Badge> : <Badge>Draft</Badge>)
+const visibility: ToggleDef = { on: true, off: false, onLabel: 'Visible', offLabel: 'Hidden' }
+const status: ToggleDef = { on: 'published', off: 'draft', onLabel: 'Published', offLabel: 'Draft' }
+const active: ToggleDef = { on: true, off: false, onLabel: 'Active', offLabel: 'Inactive' }
 
 const category: ResourceConfig = {
   endpoint: '/api/admin/categories', path: '/categories', title: 'Categories', singular: 'Category', permission: 'catalog:write',
@@ -20,7 +21,7 @@ const category: ResourceConfig = {
     { key: 'seoTitle', label: 'SEO title', type: 'text' },
     { key: 'seoDescription', label: 'SEO description', type: 'textarea' },
   ],
-  columns: [{ key: 'order', label: '#' }, { key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'visible', label: 'Status', render: visibility }],
+  columns: [{ key: 'order', label: '#' }, { key: 'name', label: 'Name' }, { key: 'slug', label: 'Slug' }, { key: 'visible', label: 'Status', toggle: visibility }],
 }
 
 const collectionCfg: ResourceConfig = {
@@ -44,26 +45,7 @@ const advertisements: ResourceConfig = {
     { key: 'startsAt', label: 'Starts', type: 'datetime' },
     { key: 'endsAt', label: 'Ends', type: 'datetime' },
   ],
-  columns: [{ key: 'title', label: 'Title' }, { key: 'href', label: 'Link' }, { key: 'status', label: 'Status', render: status }, { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol }],
-}
-
-const banners: ResourceConfig = {
-  endpoint: '/api/admin/banners', path: '/banners', title: 'Banners', singular: 'Banner', permission: 'content:write',
-  description: 'Promotional editorial banners on the homepage. Only published banners inside their date range are shown.',
-  defaults: { heading: '', description: '', ctaLabel: '', href: '', desktopImage: '', mobileImage: '', status: 'draft', startsAt: '', endsAt: '', order: 0 },
-  fields: [
-    { key: 'heading', label: 'Heading', type: 'text', required: true },
-    { key: 'description', label: 'Description', type: 'textarea' },
-    { key: 'ctaLabel', label: 'Button label', type: 'text' },
-    { key: 'href', label: 'Destination URL', type: 'text', hint: 'e.g. /collections/festive-wear' },
-    { key: 'desktopImage', label: 'Desktop image', type: 'image', folder: 'content/banners' },
-    { key: 'mobileImage', label: 'Mobile image', type: 'image', folder: 'content/banners' },
-    { key: 'status', label: 'Status', type: 'select', options: [['draft', 'Draft'], ['published', 'Published']] },
-    { key: 'order', label: 'Order', type: 'number' },
-    { key: 'startsAt', label: 'Starts', type: 'datetime' },
-    { key: 'endsAt', label: 'Ends', type: 'datetime' },
-  ],
-  columns: [{ key: 'heading', label: 'Heading' }, { key: 'status', label: 'Status', render: status }, { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol }],
+  columns: [{ key: 'title', label: 'Title' }, { key: 'href', label: 'Link' }, { key: 'status', label: 'Status', toggle: status }, { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol }],
 }
 
 const testimonials: ResourceConfig = {
@@ -77,7 +59,7 @@ const testimonials: ResourceConfig = {
     { key: 'verified', label: 'I have verified this is from a real purchasing customer', type: 'bool' },
     { key: 'status', label: 'Status', type: 'select', options: [['draft', 'Draft'], ['published', 'Published']] },
   ],
-  columns: [{ key: 'name', label: 'Customer' }, { key: 'verified', label: 'Verified', render: (v) => (v ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Unverified</Badge>) }, { key: 'status', label: 'Status', render: status }],
+  columns: [{ key: 'name', label: 'Customer' }, { key: 'verified', label: 'Verified', render: (v) => (v ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Unverified</Badge>) }, { key: 'status', label: 'Status', toggle: status }],
 }
 
 const coupons: ResourceConfig = {
@@ -110,19 +92,17 @@ const coupons: ResourceConfig = {
     { key: 'code', label: 'Code' },
     { key: 'value', label: 'Discount', render: (v, r) => (r.type === 'percent' ? `${v}%` : formatINR(Number(v))) },
     { key: 'usedCount', label: 'Used' }, { key: 'endsAt', label: 'Ends', render: dateCol },
-    { key: 'active', label: 'State', render: (v) => (v ? <Badge tone="ok">Active</Badge> : <Badge>Inactive</Badge>) },
+    { key: 'active', label: 'Status', toggle: active },
   ],
 }
 
 export const CategoriesPage = () => <ResourceManager cfg={category} />
 export const CollectionsPage = () => <ResourceManager cfg={collectionCfg} />
-export const BannersPage = () => <ResourceManager cfg={banners} />
 export const AdvertisementsPage = () => <ResourceManager cfg={advertisements} />
 export const TestimonialsPage = () => <ResourceManager cfg={testimonials} />
 export const CouponsPage = () => <ResourceManager cfg={coupons} />
 export const CategoryEditPage = () => <ResourceEditor cfg={category} />
 export const CollectionEditPage = () => <ResourceEditor cfg={collectionCfg} />
-export const BannerEditPage = () => <ResourceEditor cfg={banners} />
 export const AdvertisementEditPage = () => <ResourceEditor cfg={advertisements} />
 export const TestimonialEditPage = () => <ResourceEditor cfg={testimonials} />
 export const CouponEditPage = () => <ResourceEditor cfg={coupons} />

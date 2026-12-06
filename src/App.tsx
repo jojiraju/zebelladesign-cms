@@ -54,20 +54,20 @@ const SettingsPage = L(() => import("./pages/Settings"), "default")
 const CategoriesPage = L(() => import("./pages/resources"), "CategoriesPage")
 const CollectionsPage = L(() => import("./pages/resources"), "CollectionsPage")
 const CouponsPage = L(() => import("./pages/resources"), "CouponsPage")
-const BannersPage = L(() => import("./pages/resources"), "BannersPage")
+const BannersPage = lazy(() => import("./pages/Banners"))
 const AdvertisementsPage = L(() => import("./pages/resources"), "AdvertisementsPage")
 const AdvertisementEditPage = L(() => import("./pages/resources"), "AdvertisementEditPage")
 const TestimonialsPage = L(() => import("./pages/resources"), "TestimonialsPage")
 const CategoryEditPage = L(() => import("./pages/resources"), "CategoryEditPage")
 const CollectionEditPage = L(() => import("./pages/resources"), "CollectionEditPage")
 const CouponEditPage = L(() => import("./pages/resources"), "CouponEditPage")
-const BannerEditPage = L(() => import("./pages/resources"), "BannerEditPage")
 const TestimonialEditPage = L(() => import("./pages/resources"), "TestimonialEditPage")
 const InventoryAdjustPage = L(() => import("./pages/Inventory"), "InventoryAdjustPage")
 const InventoryHistoryPage = L(() => import("./pages/Inventory"), "InventoryHistoryPage")
 const CustomerDetailPage = L(() => import("./pages/Customers"), "CustomerDetailPage")
 const NewsletterPage = L(() => import("./pages/Misc"), "NewsletterPage")
 const MessagesPage = lazy(() => import("./pages/Messages"))
+const MessageDetailPage = L(() => import("./pages/Messages"), "MessageDetailPage")
 const AuditLogsPage = L(() => import("./pages/Misc"), "AuditLogsPage")
 
 function Shell() {
@@ -219,13 +219,13 @@ export default function App() {
                 <Route path="advertisements/new" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
                 <Route path="advertisements/:id" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
                 <Route path="banners" element={<Need perm="content:write"><BannersPage /></Need>} />
-                <Route path="banners/new" element={<Need perm="content:write"><BannerEditPage /></Need>} />
-                <Route path="banners/:id" element={<Need perm="content:write"><BannerEditPage /></Need>} />
+                <Route path="banners/*" element={<Navigate to="/banners" replace />} />
                 <Route path="testimonials" element={<Need perm="content:write"><TestimonialsPage /></Need>} />
                 <Route path="testimonials/new" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="testimonials/:id" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="newsletter" element={<Need perm="roles:manage"><NewsletterPage /></Need>} />
           <Route path="messages" element={<Need perm="content:write"><MessagesPage /></Need>} />
+          <Route path="messages/:id" element={<Need perm="content:write"><MessageDetailPage /></Need>} />
                 <Route path="analytics" element={<Need perm="analytics:read"><Analytics /></Need>} />
                 <Route path="settings" element={<Need perm="content:write"><SettingsPage /></Need>} />
                 <Route path="audit-logs" element={<Need perm="audit:read"><AuditLogsPage /></Need>} />

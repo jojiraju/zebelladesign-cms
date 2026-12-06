@@ -8,7 +8,7 @@ import { errMsg, fmtDate, slugify, toPaise, toRupees } from '../lib/util'
 import { useAuth } from '../lib/auth'
 import type { Permission } from '../lib/permissions'
 import { ArrowLeft, FileText, Image as ImageIcon, Pencil, Plus, Save, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, Meta, PageHeader, Section, Spinner, StatStrip, Switch, useToast, type Stat } from './ui'
+import { Badge, Empty, ErrorBox, Field, IconButton, Meta, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, useToast, type Stat } from './ui'
 import { DataTable, type TableColumn } from './DataTable'
 import { SingleImage } from './ImageUploader'
 
@@ -19,6 +19,9 @@ export type FieldDef =
   | { key: string; label: string; type: 'select'; options: [string, string][]; hint?: string; required?: boolean }
   | { key: string; label: string; type: 'image'; folder: string }
 
+/** Values a status column switches between, e.g. `{ on: 'published', off: 'draft', onLabel: 'Published', offLabel: 'Draft' }`. */
+export interface ToggleDef { on: unknown; off: unknown; onLabel: string; offLabel: string }
+
 export interface ResourceConfig {
   /** API path of the list, e.g. '/api/admin/categories'. */
   endpoint: string
@@ -28,8 +31,8 @@ export interface ResourceConfig {
   singular: string
   permission: Permission
   fields: FieldDef[]
-  /** Fields shown in the table */
-  columns: { key: string; label: string; render?(v: unknown, row: Rec): ReactNode }[]
+  /** Fields shown in the table. A column with `toggle` shows an on/off switch (for editors) that saves straight away. */
+  columns: { key: string; label: string; render?(v: unknown, row: Rec): ReactNode; toggle?: ToggleDef }[]
   /** Auto-fill `slug` from this field's value while creating. */
   slugFrom?: string
   defaults: Rec
@@ -109,7 +112,23 @@ export function ResourceManager({ cfg }: { cfg: ResourceConfig }) {
   const titleCol = cfg.columns.find((c) => c.key === titleKeyOf(cfg)) ?? cfg.columns.find((c) => c.key !== 'order') ?? cfg.columns[0]
   const imgKey = cfg.fields.find((f) => f.type === 'image')?.key
   const thumb = (r: Rec, cls: string) => imgKey ? (r[imgKey] ? <img src={String(r[imgKey])} alt="" className={`shrink-0 rounded-lg object-cover ${cls}`} /> : <div className={`shrink-0 rounded-lg bg-cream ${cls}`} />) : null
-  const show = (c: ResourceConfig['columns'][number], r: Rec) => (c.render ? c.render(r[c.key], r) : String(r[c.key] ?? '—'))
+  // Saves one field straight from the list. The switch flips at once and flips back if the server refuses.
+  async function setField(row: Doc<Rec>, key: string, value: unknown, label: string) {
+    try {
+      await api(`${cfg.endpoint}/${row.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: value }) })
+      toast(`${cfg.singular} ${label.toLowerCase()}`)
+      reload()
+    } catch (e) { toast(errMsg(e), 'error'); throw e }
+  }
+  const show = (c: ResourceConfig['columns'][number], r: Rec): ReactNode => {
+    if (c.toggle) {
+      const t = c.toggle, on = r[c.key] === t.on || (t.on === true && !!r[c.key])
+      return writable
+        ? <StatusToggle checked={on} onLabel={t.onLabel} offLabel={t.offLabel} onChange={(v) => setField(r as Doc<Rec>, c.key, v ? t.on : t.off, v ? t.onLabel : t.offLabel)} />
+        : <Badge tone={on ? 'ok' : 'neutral'}>{on ? t.onLabel : t.offLabel}</Badge>
+    }
+    return c.render ? c.render(r[c.key], r) : String(r[c.key] ?? '—')
+  }
 
   const mobileCard = (r: Doc<Rec>) => (
     <div>
@@ -142,7 +161,7 @@ export function ResourceManager({ cfg }: { cfg: ResourceConfig }) {
       grow: c === titleCol ? 2 : c.key === 'order' ? 0.3 : 1, minWidth: c === titleCol ? '200px' : c.key === 'order' ? '60px' : '110px', wrap: true,
       cell: (r) => c === titleCol
         ? <div className="flex min-w-0 items-center gap-3">{thumb(r, 'h-11 w-11')}<span className="truncate font-medium">{show(c, r)}</span></div>
-        : (c.render ? c.render(r[c.key], r) : <span className={i === 0 ? 'font-medium' : ''}>{String(r[c.key] ?? '—')}</span>),
+        : (c.toggle || c.render ? show(c, r) : <span className={i === 0 ? 'font-medium' : ''}>{String(r[c.key] ?? '—')}</span>),
     })),
     { name: '', right: true, minWidth: '110px', cell: (row) => writable ? (
       <div className="flex gap-1.5">

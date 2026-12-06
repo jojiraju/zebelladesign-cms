@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { isTopLevel, sectionFor } from '../lib/nav'
 import { Tip } from './Tip'
@@ -84,6 +84,31 @@ export function Section({ title, hint, icon: Icon, tone = 'rose', children, clas
       )}
       {children}
     </section>
+  )
+}
+
+/**
+ * Compact on/off switch for a list row's status (Visible / Hidden, Published / Draft…). `onChange` may be async:
+ * the switch flips straight away and flips back if it rejects. Clicks never reach the row (which opens the editor).
+ */
+export function StatusToggle({ checked, onChange, onLabel, offLabel, disabled, title }: { checked: boolean; onChange(v: boolean): Promise<unknown> | void; onLabel: string; offLabel: string; disabled?: boolean; title?: string }) {
+  const [shown, setShown] = useState(checked)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => setShown(checked), [checked])
+  const flip = async (e: SyntheticEvent) => {
+    e.stopPropagation()
+    if (disabled || busy) return
+    const next = !shown
+    setShown(next); setBusy(true)
+    try { await onChange(next) } catch { setShown(!next) } finally { setBusy(false) }
+  }
+  return (
+    <button type="button" role="switch" aria-checked={shown} aria-label={title ?? `${shown ? onLabel : offLabel}, click to change`} disabled={disabled} title={title}
+      onClick={flip} onKeyDown={(e) => e.stopPropagation()}
+      className={`inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 text-[0.8rem] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${busy ? 'opacity-70' : ''} ${shown ? 'text-ok' : 'text-taupe-deep'}`}>
+      <span className="switch" data-on={shown}><span /></span>
+      <span className="min-w-[4.5rem] text-left">{shown ? onLabel : offLabel}</span>
+    </button>
   )
 }
 

@@ -4,8 +4,8 @@ import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
-import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, Switch, Tabs, useToast } from '../components/ui'
+import { Archive, ArrowLeft, Clapperboard, Eye, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
+import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, Tabs, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
 import { Tip } from '../components/Tip'
@@ -47,7 +47,7 @@ export function ProductsPage() {
   const writable = can('catalog:write')
 
   async function setProductStatus(id: string, next: Product['status']) {
-    try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); reload() } catch (e) { toast(errMsg(e), 'error') }
+    try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); toast(next === 'published' ? 'Product published' : next === 'archived' ? 'Product archived' : 'Product moved to draft'); reload() } catch (e) { toast(errMsg(e), 'error'); throw e }
   }
 
   const columns: TableColumn<Doc<Product>>[] = [
@@ -58,16 +58,15 @@ export function ProductsPage() {
       </div>) },
     { id: 'price', name: 'Price', sortable: true, selector: (p) => p.salePrice && p.salePrice < p.price ? p.salePrice : p.price, minWidth: '120px', cell: (p) => (p.salePrice && p.salePrice < p.price ? <span><b>{formatINR(p.salePrice)}</b> <s className="text-xs text-taupe-deep">{formatINR(p.price)}</s></span> : formatINR(p.price)) },
     { id: 'stock', name: 'Available', sortable: true, selector: (p) => totalStock(p), minWidth: '120px', cell: (p) => { const n = totalStock(p); return n <= 0 ? <Badge tone="bad">Sold out</Badge> : n <= p.lowStockThreshold ? <Badge tone="warn">{n} low</Badge> : <b>{n}</b> } },
-    { id: 'status', name: 'Status', sortable: true, selector: (p) => p.status, minWidth: '120px', cell: (p) => <Badge tone={p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'}>{p.status}</Badge> },
+    { id: 'status', name: 'Status', sortable: true, selector: (p) => p.status, minWidth: '120px', cell: (p) => p.status === 'archived' || !writable
+      ? <Badge tone={p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'}>{p.status}</Badge>
+      : <StatusToggle checked={p.status === 'published'} onLabel="Published" offLabel="Draft" onChange={(v) => setProductStatus(p.id, v ? 'published' : 'draft')} /> },
     { name: '', right: true, minWidth: '150px', cell: (p) => !writable ? null : (
       <div className="flex gap-1.5">
         <IconButton label="Edit" to={`/products/${p.id}`} tone="brand"><Pencil size={15} /></IconButton>
-        {p.status === 'published'
-          ? <IconButton label="Unpublish" onClick={() => setProductStatus(p.id, 'draft')}><EyeOff size={15} /></IconButton>
-          : p.status === 'archived' ? <IconButton label="Restore as draft" onClick={() => setProductStatus(p.id, 'draft')}><Eye size={15} /></IconButton>
-          : <IconButton label="Publish" onClick={() => setProductStatus(p.id, 'published')}><Eye size={15} /></IconButton>}
+        {p.status === 'archived' && <IconButton label="Restore as draft" onClick={() => void setProductStatus(p.id, 'draft').catch(() => undefined)}><Eye size={15} /></IconButton>}
         {/* Products that have sold are archived, never hard-deleted, so order history stays intact. */}
-        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => { if (window.confirm('Archive this product? It will disappear from the storefront but keep its order history.')) void setProductStatus(p.id, 'archived') }}><Archive size={15} /></IconButton>}
+        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => { if (window.confirm('Archive this product? It will disappear from the storefront but keep its order history.')) void setProductStatus(p.id, 'archived').catch(() => undefined) }}><Archive size={15} /></IconButton>}
       </div>) },
   ]
 
