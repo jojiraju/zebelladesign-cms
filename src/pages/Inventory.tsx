@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, History, Package, Save, Search, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Boxes, ChevronDown, ClipboardCheck, History, Minus, Package, Plus, Save, Search, SlidersHorizontal } from 'lucide-react'
 import { api, apiList } from '../lib/api'
 import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
@@ -37,8 +37,11 @@ const CELL: Record<Level, string> = {
   ok: 'border-line bg-white text-ink hover:border-gold/60',
 }
 
-/** Size × colour stock grid for one product. Each number opens the adjust form for that variant. */
-function StockGrid({ p, writable }: { p: Doc<Product>; writable: boolean }) {
+/**
+ * Size × colour stock grid for one product. By default each number opens the adjust form for that variant;
+ * with `onPick` it selects the variant instead (the adjust page), highlighting `selected`.
+ */
+function StockGrid({ p, writable, selected, onPick }: { p: Doc<Product>; writable: boolean; selected?: string; onPick?(v: Variant): void }) {
   const nav = useNavigate()
   const sizes = [...new Set(p.variants.map((v) => v.size || ''))].sort((a, b) => sizeRank(a) - sizeRank(b))
   const colors = [...new Set(p.variants.map((v) => v.color || ''))]
@@ -60,12 +63,13 @@ function StockGrid({ p, writable }: { p: Doc<Product>; writable: boolean }) {
                 const v = find(s, c)
                 if (!v) return <td key={s} className="text-center text-taupe">—</td>
                 const lv = levelOf(v, p.lowStockThreshold)
-                const tip = `${vname(v)} · ${v.sku}\nOn hand ${v.stock}${v.reserved ? ` · ${v.reserved} held in checkouts` : ''}${writable ? '\nClick to adjust' : ''}`
+                const tip = `${vname(v)} · ${v.sku}\nOn hand ${v.stock}${v.reserved ? ` · ${v.reserved} held in checkouts` : ''}${writable ? (onPick ? '\nClick to choose' : '\nClick to adjust') : ''}`
+                const on = selected === v.id
                 return (
                   <td key={s}>
-                    <button type="button" title={tip} disabled={!writable}
-                      onClick={() => nav(`/inventory/${p.id}/adjust?v=${encodeURIComponent(v.id)}`)}
-                      className={`flex h-12 w-full flex-col items-center justify-center rounded-xl border font-semibold tabular-nums transition disabled:cursor-default ${CELL[lv]}`}>
+                    <button type="button" title={tip} disabled={!writable} aria-pressed={onPick ? on : undefined}
+                      onClick={() => (onPick ? onPick(v) : nav(`/inventory/${p.id}/adjust?v=${encodeURIComponent(v.id)}`))}
+                      className={`flex h-12 w-full flex-col items-center justify-center rounded-xl border font-semibold tabular-nums transition disabled:cursor-default ${on ? '!border-transparent !bg-espresso !text-[#f3e3c3] shadow-md ring-2 ring-gold/40' : CELL[lv]}`}>
                       <span className="text-base leading-none">{Math.max(0, avail(v))}</span>
                       {lv === 'out' ? <span className="mt-0.5 text-[0.6rem] font-medium uppercase tracking-wide">Sold out</span>
                         : v.reserved > 0 ? <span className="mt-0.5 text-[0.6rem] font-medium text-taupe-deep">+{v.reserved} held</span> : null}
@@ -213,7 +217,13 @@ function useProduct(pid?: string) {
 }
 
 const back = <Link to="/inventory" className="link inline-flex items-center gap-1 text-sm"><ArrowLeft size={14} />Inventory</Link>
-const REASONS = ['New delivery', 'Stock count correction', 'Damaged', 'Returned by customer']
+
+type Mode = 'add' | 'remove' | 'set'
+const MODES: { k: Mode; title: string; text: string; icon: typeof Plus; reasons: string[] }[] = [
+  { k: 'add', title: 'Add stock', text: 'New pieces arrived or came back', icon: Plus, reasons: ['New delivery', 'Returned by customer', 'Found during stock count'] },
+  { k: 'remove', title: 'Remove stock', text: 'Pieces damaged, lost or sold elsewhere', icon: Minus, reasons: ['Damaged', 'Sold in store / offline', 'Lost or missing', 'Given as gift or sample'] },
+  { k: 'set', title: 'Set exact count', text: 'You counted and want to correct it', icon: ClipboardCheck, reasons: ['Stock count correction'] },
+]
 
 /* ============================== adjust (page) ============================== */
 export function InventoryAdjustPage() {
@@ -223,70 +233,102 @@ export function InventoryAdjustPage() {
   const toast = useToast()
   const { p, err } = useProduct(pid)
   const [vid, setVid] = useState(sp.get('v') ?? '')
-  const [delta, setDelta] = useState('')
+  const [mode, setMode] = useState<Mode>('add')
+  const [qty, setQty] = useState('')
   const [reason, setReason] = useState('')
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
   if (err) return <div>{back}<div className="mt-4"><ErrorBox message={err} /></div></div>
   if (!p) return <Spinner />
   const v = p.variants.find((x) => x.id === vid) ?? p.variants[0]
-  if (!v) return <div>{back}<div className="mt-4"><ErrorBox message="This product has no variants." /></div></div>
-  const d = Math.trunc(Number(delta)) || 0
+  if (!v) return <div>{back}<div className="mt-4"><ErrorBox message="This product has no sizes or colours to track." /></div></div>
+
+  const m = MODES.find((x) => x.k === mode)!
+  const n = Math.max(0, Math.trunc(Number(qty)) || 0)
+  const d = mode === 'add' ? n : mode === 'remove' ? -n : (qty === '' ? 0 : n - v.stock)
   const after = v.stock + d
+  const label = [v.color, v.size && `size ${v.size}`].filter(Boolean).join(', ') || 'this product'
+  const pieces = (x: number) => `${x} ${Math.abs(x) === 1 ? 'piece' : 'pieces'}`
+  const problem = qty === '' ? '' : mode !== 'set' && n === 0 ? 'Enter how many pieces.'
+    : d === 0 ? `That is already the current count (${pieces(v.stock)}).`
+    : after < 0 ? `You can remove at most ${pieces(v.stock)}.`
+    : after < v.reserved ? `${pieces(v.reserved)} are reserved by customers who are paying right now, so at least ${v.reserved} must stay.` : ''
+  const pick = (k: Mode) => { setMode(k); setQty(''); setReason(MODES.find((x) => x.k === k)!.reasons[0]) }
+  const bump = (by: number) => setQty(String(Math.max(0, (Math.trunc(Number(qty)) || 0) + by)))
 
   async function submit() {
-    if (!d) return toast('Enter a non-zero change (use a minus sign to remove stock).', 'error')
-    if (after < v.reserved) return toast(`That would leave less stock than the ${v.reserved} currently held by open checkouts.`, 'error')
-    if (reason.trim().length < 2) return toast('Please give a reason.', 'error')
+    if (qty === '' || problem) return toast(problem || 'Enter how many pieces.', 'error')
+    const why = [reason || m.reasons[0], note.trim()].filter(Boolean).join(' — ')
     setBusy(true)
     try {
-      await api('/api/admin/inventory', { method: 'POST', body: JSON.stringify({ productId: p!.id, variantId: v.id, delta: d, reason }) })
-      toast('Stock updated'); nav('/inventory')
+      await api('/api/admin/inventory', { method: 'POST', body: JSON.stringify({ productId: p!.id, variantId: v.id, delta: d, reason: why }) })
+      toast(`${p!.name} (${label}) now has ${pieces(after)}`); nav('/inventory')
     } catch (e) { toast(errMsg(e), 'error'); setBusy(false) }
   }
 
+  const cta = qty === '' || problem ? 'Save' : mode === 'add' ? `Add ${pieces(n)}` : mode === 'remove' ? `Remove ${pieces(n)}` : `Set to ${pieces(n)}`
+
   return (
     <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
-      <PageHeader sticky title="Adjust stock" subtitle={p.name} back={back}
-        actions={<><Link to="/inventory" className="btn">Cancel</Link><button className="btn btn-solid" disabled={busy}><Save size={15} />{busy ? 'Saving…' : 'Apply change'}</button></>} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-6">
-          <Section title="Variant" hint="Choose which size / colour to adjust." icon={Package} tone="sky">
-            <div className="flex flex-wrap gap-2">
-              {p.variants.map((x) => (
-                <button type="button" key={x.id} onClick={() => setVid(x.id)}
-                  className={`rounded-xl border px-3.5 py-2 text-left text-sm transition ${x.id === v.id ? 'border-transparent bg-espresso text-[#f3e3c3] shadow-md' : 'border-line bg-white hover:border-gold/60'}`}>
-                  <span className="block font-medium">{vname(x)}</span><span className={`text-xs ${x.id === v.id ? 'text-[#e8cf9e]/80' : 'text-taupe-deep'}`}>{x.sku}</span>
+      <PageHeader sticky title="Update stock" subtitle={p.name} back={back}
+        actions={<><Link to="/inventory" className="btn">Cancel</Link><button className="btn btn-solid" disabled={busy || qty === '' || !!problem}><Save size={15} />{busy ? 'Saving…' : cta}</button></>} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-6">
+          <Section title="1. Which size and colour?" hint="Tap the one you want to change. The number is how many are in stock now." icon={Package} tone="sky">
+            <StockGrid p={p} writable selected={v.id} onPick={(x) => { setVid(x.id); setQty('') }} />
+            <p className="mt-3 text-sm text-taupe-deep">Selected: <b className="text-espresso">{label}</b> <span className="text-xs">· {v.sku}</span></p>
+          </Section>
+
+          <Section title="2. What happened?" icon={SlidersHorizontal} tone="emerald">
+            <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Type of change">
+              {MODES.map((x) => (
+                <button key={x.k} type="button" role="radio" aria-checked={mode === x.k} onClick={() => pick(x.k)}
+                  className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${mode === x.k ? 'border-transparent bg-espresso text-ivory shadow-md' : 'border-line bg-white hover:border-gold/60'}`}>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${mode === x.k ? 'bg-white/15 text-[#f3e3c3]' : 'bg-gold-soft text-gold-deep'}`}><x.icon size={17} /></span>
+                  <span><span className="block font-semibold">{x.title}</span><span className={`block text-xs ${mode === x.k ? 'text-ivory/70' : 'text-taupe-deep'}`}>{x.text}</span></span>
                 </button>
               ))}
             </div>
           </Section>
-          <Section title="Stock change" hint="Positive adds stock, negative removes it." icon={SlidersHorizontal} tone="emerald" className="space-y-4">
-            <Field label="Change (+ add / − remove)">
-              <input type="number" step={1} className="field" value={delta} onChange={(e) => setDelta(e.target.value)} autoFocus />
-            </Field>
-            <div className="flex flex-wrap gap-1.5">
-              {[-10, -1, 1, 5, 10, 50].map((n) => <button type="button" key={n} className="btn btn-sm" onClick={() => setDelta(String((Math.trunc(Number(delta)) || 0) + n))}>{n > 0 ? `+${n}` : n}</button>)}
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDelta('')}>Clear</button>
+
+          <Section title={mode === 'set' ? '3. How many are there now?' : mode === 'add' ? '3. How many are you adding?' : '3. How many are you removing?'} icon={Boxes} tone="amber" className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn h-12 w-12 !p-0 text-lg" onClick={() => bump(-1)} aria-label="One less"><Minus size={18} /></button>
+              <input type="number" min={0} step={1} inputMode="numeric" className="field !h-12 w-32 text-center text-xl font-semibold tabular-nums" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ''))} placeholder="0" aria-label="Number of pieces" autoFocus />
+              <button type="button" className="btn h-12 w-12 !p-0 text-lg" onClick={() => bump(1)} aria-label="One more"><Plus size={18} /></button>
+              <span className="ml-1 text-sm text-taupe-deep">pieces</span>
+              {mode !== 'set' && <div className="flex flex-wrap gap-1.5 sm:ml-3">{[5, 10, 20].map((x) => <button type="button" key={x} className="btn btn-sm" onClick={() => bump(x)}>+{x}</button>)}</div>}
             </div>
-            <Field label="Reason" hint="Saved in the inventory log.">
-              <input className="field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. new delivery" />
-            </Field>
-            <div className="flex flex-wrap gap-1.5">{REASONS.map((r) => <button type="button" key={r} className="rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-taupe-deep hover:border-gold hover:text-gold-deep" onClick={() => setReason(r)}>{r}</button>)}</div>
+            {problem && <p className="flex items-start gap-2 rounded-xl border border-danger/25 bg-[#fbeeec] p-3 text-sm text-danger"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{problem}</p>}
+            <div>
+              <span className="label">Reason</span>
+              <div className="flex flex-wrap gap-1.5">
+                {m.reasons.map((r) => (
+                  <button type="button" key={r} onClick={() => setReason(r)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${(reason || m.reasons[0]) === r ? 'border-transparent bg-espresso text-ivory' : 'border-line bg-white text-taupe-deep hover:border-gold hover:text-espresso'}`}>{r}</button>
+                ))}
+              </div>
+            </div>
+            <Field label="Note (optional)" hint="e.g. supplier invoice number. Saved in the stock history."><input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} /></Field>
           </Section>
         </div>
-        <aside className="card h-fit space-y-3 text-sm lg:sticky lg:top-28">
-          <p className="card-title">Summary</p>
-          <div className="flex items-center justify-around rounded-xl bg-ivory py-4 text-center">
-            <div><p className="eyebrow !text-[0.58rem]">Now</p><p className="font-serif text-3xl">{v.stock}</p></div>
-            <span className="text-2xl text-champagne">→</span>
-            <div><p className="eyebrow !text-[0.58rem]">After</p><p className={`font-serif text-3xl ${after < v.reserved ? 'text-danger' : d ? 'text-gold-deep' : ''}`}>{after}</p></div>
+
+        <aside className="card h-fit space-y-4 lg:sticky lg:top-28">
+          <p className="card-title">What will change</p>
+          <div className="flex items-center justify-around rounded-2xl bg-ivory py-5 text-center">
+            <div><p className="eyebrow !text-[0.58rem]">In stock now</p><p className="font-serif text-4xl tabular-nums">{v.stock}</p></div>
+            <ArrowRight size={22} className="text-champagne" />
+            <div><p className="eyebrow !text-[0.58rem]">After saving</p><p className={`font-serif text-4xl tabular-nums ${problem ? 'text-danger' : d > 0 ? 'text-ok' : d < 0 ? 'text-gold-deep' : ''}`}>{qty === '' ? '—' : Math.max(0, after)}</p></div>
           </div>
-          <div className="flex justify-between"><span className="text-taupe-deep">On hand now</span><b>{v.stock}</b></div>
-          <div className="flex justify-between"><span className="text-taupe-deep">Held</span><b>{v.reserved}</b></div>
-          <div className="flex justify-between"><span className="text-taupe-deep">Change</span><b className={d < 0 ? 'text-danger' : d > 0 ? 'text-ok' : ''}>{d > 0 ? '+' : ''}{d}</b></div>
-          <div className="flex justify-between border-t border-line pt-3 text-base"><span className="font-medium">On hand after</span><b className={after < v.reserved ? 'text-danger' : ''}>{after}</b></div>
-          <Link to={`/inventory/${p.id}/history`} className="link inline-flex items-center gap-1"><History size={14} />View history</Link>
+          <p className="text-sm leading-relaxed text-ink">
+            {qty === '' || problem
+              ? <>Choose what happened and enter the number of pieces for <b>{label}</b>.</>
+              : <><b>{p.name}</b> in <b>{label}</b> will go from <b>{pieces(v.stock)}</b> to <b>{pieces(after)}</b> ({d > 0 ? `+${d}` : d}).</>}
+          </p>
+          {v.reserved > 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-[#9a6a1f]">{pieces(v.reserved)} reserved by customers checking out right now.</p>}
+          <button className="btn btn-solid w-full" disabled={busy || qty === '' || !!problem}><Save size={15} />{busy ? 'Saving…' : cta}</button>
+          <Link to={`/inventory/${p.id}/history`} className="link inline-flex items-center gap-1 text-sm"><History size={14} />See past changes</Link>
         </aside>
       </div>
     </form>
