@@ -275,12 +275,12 @@ export function InventoryAdjustPage() {
         actions={<><Link to="/inventory" className="btn">Cancel</Link><button className="btn btn-solid" disabled={busy || qty === '' || !!problem}><Save size={15} />{busy ? 'Saving…' : cta}</button></>} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-6">
-          <Section title="1. Which size and colour?" hint="Tap the one you want to change. The number is how many are in stock now." icon={Package} tone="sky">
+          <Section title="Which size and colour?" hint="Tap the one you want to change. The number is how many are in stock now." icon={Package} tone="sky">
             <StockGrid p={p} writable selected={v.id} onPick={(x) => { setVid(x.id); setQty('') }} />
             <p className="mt-3 text-sm text-taupe-deep">Selected: <b className="text-espresso">{label}</b> <span className="text-xs">· {v.sku}</span></p>
           </Section>
 
-          <Section title="2. What happened?" icon={SlidersHorizontal} tone="emerald">
+          <Section title="What happened?" icon={SlidersHorizontal} tone="emerald">
             <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Type of change">
               {MODES.map((x) => (
                 <button key={x.k} type="button" role="radio" aria-checked={mode === x.k} onClick={() => pick(x.k)}
@@ -292,13 +292,26 @@ export function InventoryAdjustPage() {
             </div>
           </Section>
 
-          <Section title={mode === 'set' ? '3. How many are there now?' : mode === 'add' ? '3. How many are you adding?' : '3. How many are you removing?'} icon={Boxes} tone="amber" className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn h-12 w-12 !p-0 text-lg" onClick={() => bump(-1)} aria-label="One less"><Minus size={18} /></button>
-              <input type="number" min={0} step={1} inputMode="numeric" className="field !h-12 w-32 text-center text-xl font-semibold tabular-nums" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ''))} placeholder="0" aria-label="Number of pieces" autoFocus />
-              <button type="button" className="btn h-12 w-12 !p-0 text-lg" onClick={() => bump(1)} aria-label="One more"><Plus size={18} /></button>
-              <span className="ml-1 text-sm text-taupe-deep">pieces</span>
-              {mode !== 'set' && <div className="flex flex-wrap gap-1.5 sm:ml-3">{[5, 10, 20].map((x) => <button type="button" key={x} className="btn btn-sm" onClick={() => bump(x)}>+{x}</button>)}</div>}
+          <Section title={mode === 'set' ? 'How many are there now?' : mode === 'add' ? 'How many are you adding?' : 'How many are you removing?'} icon={Boxes} tone="amber" className="space-y-5">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Plain text input (digits only): no browser spinner, and scrolling the page never changes the number. */}
+              <div className="inline-flex h-12 items-stretch overflow-hidden rounded-xl border border-[#ddd0d3] bg-white transition focus-within:border-gold-deep focus-within:shadow-[0_0_0_4px_rgba(125,47,72,.16)]">
+                <button type="button" onClick={() => bump(-1)} disabled={n === 0} aria-label="One less"
+                  className="grid w-11 place-items-center text-taupe-deep transition hover:bg-[#faf5f1] hover:text-espresso disabled:opacity-35"><Minus size={17} /></button>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={qty} placeholder="0" aria-label="Number of pieces" autoFocus
+                  onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
+                  onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); bump(1) } else if (e.key === 'ArrowDown') { e.preventDefault(); bump(-1) } }}
+                  className="w-20 border-x border-[#efe6e1] bg-transparent text-center text-xl font-semibold tabular-nums text-espresso outline-none placeholder:text-[#c9bcc0]" />
+                <button type="button" onClick={() => bump(1)} aria-label="One more"
+                  className="grid w-11 place-items-center text-taupe-deep transition hover:bg-[#faf5f1] hover:text-espresso"><Plus size={17} /></button>
+              </div>
+              <span className="text-sm text-taupe-deep">pieces</span>
+              {mode !== 'set' && (
+                <div className="flex flex-wrap items-center gap-1.5 sm:ml-2">
+                  <span className="mr-0.5 text-xs text-taupe">Quick add</span>
+                  {[5, 10, 20].map((x) => <button type="button" key={x} className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-taupe-deep transition hover:border-gold hover:text-espresso" onClick={() => bump(x)}>+{x}</button>)}
+                </div>
+              )}
             </div>
             {problem && <p className="flex items-start gap-2 rounded-xl border border-danger/25 bg-[#fbeeec] p-3 text-sm text-danger"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{problem}</p>}
             <div>
