@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, History, Package, Save, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChevronDown, History, Package, Save, Search, SlidersHorizontal } from 'lucide-react'
 import { api, apiList } from '../lib/api'
 import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
@@ -10,11 +10,79 @@ import { Select } from '../components/Select'
 import { DataTable, type TableColumn } from '../components/DataTable'
 
 interface Variant { id: string; sku: string; size?: string; color?: string; stock: number; reserved: number }
-interface Product { name: string; sku: string; variants: Variant[]; lowStockThreshold: number; status: string }
-interface Row { p: Doc<Product>; v: Variant; avail: number }
+interface Product { name: string; sku: string; variants: Variant[]; lowStockThreshold: number; status: string; images?: { url: string }[] }
 interface Movement { id: string; variantId: string; delta: number; reason: string; orderId?: string; actor?: string; createdAt: number }
 
 const vname = (v: Variant) => [v.size, v.color].filter(Boolean).join(' / ') || 'Default'
+const avail = (v: Variant) => v.stock - v.reserved
+type Level = 'out' | 'low' | 'ok'
+const levelOf = (v: Variant, threshold: number): Level => (avail(v) <= 0 ? 'out' : avail(v) <= threshold ? 'low' : 'ok')
+
+/** Sizes in wearing order (XS → 5XL), anything unknown after them in the order first seen. */
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL', 'FREE', 'FREE SIZE']
+const sizeRank = (s: string) => { const i = SIZE_ORDER.indexOf(s.trim().toUpperCase()); return i < 0 ? 100 : i }
+
+interface Summary { p: Doc<Product>; total: number; held: number; out: number; low: number }
+const summarise = (p: Doc<Product>): Summary => ({
+  p,
+  total: p.variants.reduce((n, v) => n + Math.max(0, avail(v)), 0),
+  held: p.variants.reduce((n, v) => n + v.reserved, 0),
+  out: p.variants.filter((v) => levelOf(v, p.lowStockThreshold) === 'out').length,
+  low: p.variants.filter((v) => levelOf(v, p.lowStockThreshold) === 'low').length,
+})
+
+const CELL: Record<Level, string> = {
+  out: 'border-red-200 bg-[#fbeeec] text-danger hover:border-danger/50',
+  low: 'border-amber-200 bg-amber-50 text-[#9a6a1f] hover:border-amber-400',
+  ok: 'border-line bg-white text-ink hover:border-gold/60',
+}
+
+/** Size × colour stock grid for one product. Each number opens the adjust form for that variant. */
+function StockGrid({ p, writable }: { p: Doc<Product>; writable: boolean }) {
+  const nav = useNavigate()
+  const sizes = [...new Set(p.variants.map((v) => v.size || ''))].sort((a, b) => sizeRank(a) - sizeRank(b))
+  const colors = [...new Set(p.variants.map((v) => v.color || ''))]
+  const find = (s: string, c: string) => p.variants.find((v) => (v.size || '') === s && (v.color || '') === c)
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-max border-separate border-spacing-1.5 text-sm">
+        <thead>
+          <tr>
+            <th className="w-36 text-left text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-taupe">{colors.some(Boolean) ? 'Colour' : ''}</th>
+            {sizes.map((s) => <th key={s} className="min-w-[4.5rem] text-center text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-taupe-deep">{s || 'One size'}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {colors.map((c) => (
+            <tr key={c}>
+              <th className="pr-2 text-left font-medium text-espresso">{c || 'Stock'}</th>
+              {sizes.map((s) => {
+                const v = find(s, c)
+                if (!v) return <td key={s} className="text-center text-taupe">—</td>
+                const lv = levelOf(v, p.lowStockThreshold)
+                const tip = `${vname(v)} · ${v.sku}\nOn hand ${v.stock}${v.reserved ? ` · ${v.reserved} held in checkouts` : ''}${writable ? '\nClick to adjust' : ''}`
+                return (
+                  <td key={s}>
+                    <button type="button" title={tip} disabled={!writable}
+                      onClick={() => nav(`/inventory/${p.id}/adjust?v=${encodeURIComponent(v.id)}`)}
+                      className={`flex h-12 w-full flex-col items-center justify-center rounded-xl border font-semibold tabular-nums transition disabled:cursor-default ${CELL[lv]}`}>
+                      <span className="text-base leading-none">{Math.max(0, avail(v))}</span>
+                      {lv === 'out' ? <span className="mt-0.5 text-[0.6rem] font-medium uppercase tracking-wide">Sold out</span>
+                        : v.reserved > 0 ? <span className="mt-0.5 text-[0.6rem] font-medium text-taupe-deep">+{v.reserved} held</span> : null}
+                    </button>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+type Filter = 'all' | 'low' | 'out'
+const PAGE = 20
 
 const histCols: TableColumn<Movement>[] = [
   { id: 'when', name: 'When', sortable: true, selector: (m) => m.createdAt, grow: 1.4, minWidth: '160px', cell: (m) => fmtDate(m.createdAt) },
@@ -25,40 +93,112 @@ const histCols: TableColumn<Movement>[] = [
 /* ============================== list ============================== */
 export default function InventoryPage() {
   const { can } = useAuth()
+  const writable = can('inventory:write')
   const { data, loading, error } = useList<Product>('/api/admin/products', { limit: 2000 })
-  const [onlyLow, setOnlyLow] = useState(false)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const [shown, setShown] = useState(PAGE)
 
-  const rows = useMemo<Row[]>(() => data.flatMap((p) => p.variants.map((v) => ({ p, v, avail: v.stock - v.reserved }))).filter((r) => !onlyLow || r.avail <= r.p.lowStockThreshold), [data, onlyLow])
+  const all = useMemo(() => data.filter((p) => p.status !== 'archived' && p.variants?.length).map(summarise), [data])
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return all
+      .filter((s) => filter === 'all' || (filter === 'out' ? s.out > 0 : s.low + s.out > 0))
+      .filter((s) => !needle || `${s.p.name} ${s.p.sku} ${s.p.variants.map((v) => `${v.sku} ${v.size ?? ''} ${v.color ?? ''}`).join(' ')}`.toLowerCase().includes(needle))
+      // Products that need attention first, then by name.
+      .sort((a, b) => Number(b.out > 0) - Number(a.out > 0) || Number(b.low > 0) - Number(a.low > 0) || a.p.name.localeCompare(b.p.name))
+  }, [all, filter, q])
+  useEffect(() => setShown(PAGE), [filter, q])
 
-  const columns: TableColumn<Row>[] = [
-    { id: 'product', name: 'Product', sortable: true, selector: (r) => r.p.name, grow: 1.6, minWidth: '180px', cell: (r) => <span className="font-medium">{r.p.name}</span> },
-    { id: 'variant', name: 'Variant', sortable: true, selector: (r) => r.v.sku, grow: 1.3, minWidth: '150px', cell: (r) => <div><p>{vname(r.v)}</p><p className="text-xs text-taupe-deep">{r.v.sku}</p></div> },
-    { id: 'stock', name: 'On hand', sortable: true, selector: (r) => r.v.stock, minWidth: '100px', cell: (r) => r.v.stock },
-    { id: 'held', name: 'Held', sortable: true, selector: (r) => r.v.reserved, minWidth: '90px', cell: (r) => r.v.reserved },
-    { id: 'avail', name: 'Available', sortable: true, selector: (r) => r.avail, minWidth: '120px', cell: (r) => (r.avail <= 0 ? <Badge tone="bad">Sold out</Badge> : r.avail <= r.p.lowStockThreshold ? <Badge tone="warn">{r.avail} low</Badge> : <b>{r.avail}</b>) },
-    { name: '', right: true, minWidth: '110px', cell: (r) => (
-      <div className="flex gap-1.5">
-        <IconButton label="History" to={`/inventory/${r.p.id}/history`}><History size={15} /></IconButton>
-        {can('inventory:write') && <IconButton label="Adjust stock" tone="brand" to={`/inventory/${r.p.id}/adjust?v=${encodeURIComponent(r.v.id)}`}><SlidersHorizontal size={15} /></IconButton>}
-      </div>) },
+  // While filtering for problems or searching, open every product so the highlighted sizes are visible straight away.
+  const isOpen = (id: string) => filter !== 'all' || !!q.trim() || open.has(id)
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+
+  const variants = all.flatMap((s) => s.p.variants.map((v) => ({ v, t: s.p.lowStockThreshold })))
+  const held = all.reduce((n, s) => n + s.held, 0)
+  const chips: { k: Filter; label: string; n: number }[] = [
+    { k: 'all', label: 'All products', n: all.length },
+    { k: 'low', label: 'Needs restock', n: all.filter((s) => s.low + s.out > 0).length },
+    { k: 'out', label: 'Has sold-out sizes', n: all.filter((s) => s.out > 0).length },
   ]
 
   return (
     <div>
-      <PageHeader title="Inventory" subtitle="Available = on hand − held by open checkouts. Every change is logged." />
+      <PageHeader title="Inventory" subtitle="Stock for every product, size and colour. Open a product to see its sizes, and click a number to add or remove stock. Every change is logged." />
       {error && <ErrorBox message={error} />}
-      {!loading && (() => {
-        const all = data.flatMap((p) => p.variants.map((v) => ({ p, avail: v.stock - v.reserved, held: v.reserved })))
-        return <StatStrip stats={[
-          { label: 'Units available', value: all.reduce((n, r) => n + Math.max(0, r.avail), 0).toLocaleString('en-IN'), hint: `${all.length} variants`, tone: 'ok' },
-          { label: 'Held in checkouts', value: all.reduce((n, r) => n + r.held, 0), hint: 'Released if unpaid' },
-          { label: 'Running low', value: all.filter((r) => r.avail > 0 && r.avail <= r.p.lowStockThreshold).length, hint: 'Tap to show', tone: 'warn', active: onlyLow, onClick: () => setOnlyLow(!onlyLow) },
-          { label: 'Sold out', value: all.filter((r) => r.avail <= 0).length, hint: 'Variants', tone: 'bad' },
+      {!loading && (
+        <StatStrip stats={[
+          { label: 'Pieces in stock', value: all.reduce((n, s) => n + s.total, 0).toLocaleString('en-IN'), hint: `${all.length} products`, tone: 'ok' },
+          { label: 'Running low', value: variants.filter((x) => levelOf(x.v, x.t) === 'low').length, hint: 'Sizes · tap to show', tone: 'warn', active: filter === 'low', onClick: () => setFilter(filter === 'low' ? 'all' : 'low') },
+          { label: 'Sold out', value: variants.filter((x) => levelOf(x.v, x.t) === 'out').length, hint: 'Sizes · tap to show', tone: 'bad', active: filter === 'out', onClick: () => setFilter(filter === 'out' ? 'all' : 'out') },
+          { label: 'In open checkouts', value: held, hint: 'Reserved until paid' },
         ]} />
-      })()}
-      <DataTable columns={columns} data={rows} loading={loading} searchText={(r) => `${r.p.name} ${r.v.sku} ${r.v.size ?? ''} ${r.v.color ?? ''}`} searchPlaceholder="Search product, SKU, size or colour"
-        empty={onlyLow ? 'Nothing is running low.' : 'Add products with variants to track stock here.'}
-        filters={<label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="check" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />Low stock only</label>} />
+      )}
+
+      <div className="card mb-4 flex flex-wrap items-center gap-3 !py-3">
+        <label className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-taupe" />
+          <input className="field !pl-10" placeholder="Search product, SKU, size or colour" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search inventory" />
+        </label>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Show">
+          {chips.map((c) => (
+            <button key={c.k} type="button" role="radio" aria-checked={filter === c.k} onClick={() => setFilter(c.k)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${filter === c.k ? 'border-transparent bg-espresso text-ivory shadow-sm' : 'border-line bg-white text-taupe-deep hover:border-gold hover:text-espresso'}`}>
+              {c.label} <span className="ml-1 tabular-nums opacity-70">{c.n}</span>
+            </button>
+          ))}
+        </div>
+        <span className="ml-auto text-xs text-taupe-deep">{rows.length} {rows.length === 1 ? 'product' : 'products'}</span>
+      </div>
+
+      {loading ? <Spinner /> : rows.length === 0 ? (
+        <div className="card py-12 text-center text-sm text-taupe-deep">{filter === 'low' ? 'Nothing needs restocking.' : filter === 'out' ? 'No sizes are sold out.' : q ? 'No products match your search.' : 'Add products with sizes or colours to track stock here.'}</div>
+      ) : (
+        <ul className="space-y-3">
+          {rows.slice(0, shown).map(({ p, total, out, low, held: h }) => {
+            const expanded = isOpen(p.id)
+            return (
+              <li key={p.id} className="card !p-0 overflow-hidden">
+                <div role="button" tabIndex={0} aria-expanded={expanded} onClick={() => toggle(p.id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle(p.id))}
+                  className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 transition hover:bg-[#fcf7f4] sm:px-5">
+                  {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" className="h-14 w-11 shrink-0 rounded-lg object-cover" /> : <div className="h-14 w-11 shrink-0 rounded-lg bg-cream" />}
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="truncate font-medium text-espresso">{p.name}</p>
+                    <p className="truncate text-xs text-taupe-deep">{p.sku} · {p.variants.length} {p.variants.length === 1 ? 'option' : 'sizes & colours'}{p.status !== 'published' && ` · ${p.status}`}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {out > 0 && <Badge tone="bad">{out} sold out</Badge>}
+                    {low > 0 && <Badge tone="warn">{low} low</Badge>}
+                    {out + low === 0 && <Badge tone="ok">All in stock</Badge>}
+                  </div>
+                  <div className="w-24 text-right">
+                    <p className="font-serif text-2xl leading-none text-espresso tabular-nums">{total}</p>
+                    <p className="mt-1 text-[0.62rem] uppercase tracking-[0.14em] text-taupe-deep">in stock</p>
+                  </div>
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <IconButton label="Stock history" to={`/inventory/${p.id}/history`}><History size={15} /></IconButton>
+                    {writable && <IconButton label="Adjust stock" tone="brand" to={`/inventory/${p.id}/adjust`}><SlidersHorizontal size={15} /></IconButton>}
+                  </div>
+                  <ChevronDown size={18} className={`shrink-0 text-taupe transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden />
+                </div>
+                {expanded && (
+                  <div className="border-t border-line bg-[#fdfaf8] px-3 py-3 sm:px-4">
+                    <StockGrid p={p} writable={writable} />
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1.5 text-[0.7rem] text-taupe-deep">
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-red-200 bg-[#fbeeec]" />Sold out</span>
+                      <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-amber-200 bg-amber-50" />Low (≤ {p.lowStockThreshold})</span>
+                      {h > 0 && <span>{h} reserved in open checkouts, released if not paid</span>}
+                      {writable && <span className="ml-auto">Click a number to add or remove stock</span>}
+                    </div>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {rows.length > shown && <div className="mt-4 text-center"><button type="button" className="btn" onClick={() => setShown((n) => n + PAGE)}>Show more ({rows.length - shown} left)</button></div>}
     </div>
   )
 }
