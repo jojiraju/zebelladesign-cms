@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
 import { Archive, ArrowLeft, Clapperboard, Eye, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, Tabs, useToast } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, Tabs, useConfirm, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
 import { Tip } from '../components/Tip'
@@ -27,6 +27,7 @@ const totalStock = (p: Pick<Product, 'variants'>) => (p.variants ?? []).reduce((
 export function ProductsPage() {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const { data, loading, error, reload } = useList<Product>('/api/admin/products', { limit: 2000 })
   const [status, setStatus] = useState('all')
   const [layout, setLayoutState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('zb.products.layout') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
@@ -66,7 +67,11 @@ export function ProductsPage() {
         <IconButton label="Edit" to={`/products/${p.id}`} tone="brand"><Pencil size={15} /></IconButton>
         {p.status === 'archived' && <IconButton label="Restore as draft" onClick={() => void setProductStatus(p.id, 'draft').catch(() => undefined)}><Eye size={15} /></IconButton>}
         {/* Products that have sold are archived, never hard-deleted, so order history stays intact. */}
-        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => { if (window.confirm('Archive this product? It will disappear from the storefront but keep its order history.')) void setProductStatus(p.id, 'archived').catch(() => undefined) }}><Archive size={15} /></IconButton>}
+        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => void confirm({
+          title: 'Archive product',
+          message: <>Archive <b className="text-espresso">“{p.name}”</b>? It disappears from the website but keeps its order history. You can restore it later.</>,
+          confirmLabel: 'Yes, archive it', icon: Archive,
+        }).then((ok) => { if (ok) return setProductStatus(p.id, 'archived') }).catch(() => undefined)}><Archive size={15} /></IconButton>}
       </div>) },
   ]
 

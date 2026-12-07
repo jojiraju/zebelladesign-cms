@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, apiList } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { errMsg, fmtDate, formatINR } from '../lib/util'
-import { ArrowLeft, Check, Copy, Eye, Mail, Phone, User } from 'lucide-react'
-import { Badge, ErrorBox, Field, IconButton, Meta, PageHeader, Spinner, StatStrip, Tabs, useToast } from '../components/ui'
+import { ArrowLeft, Check, Copy, Eye, Mail, Phone, RotateCcw, User, XCircle } from 'lucide-react'
+import { Badge, ErrorBox, Field, IconButton, Meta, PageHeader, Spinner, StatStrip, Tabs, useConfirm, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { Select, cap } from '../components/Select'
 
@@ -103,6 +103,7 @@ export function OrderDetailPage() {
   const { id } = useParams()
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const [o, setO] = useState<Order | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -128,8 +129,12 @@ export function OrderDetailPage() {
   const paid = o.paymentStatus === 'paid'
 
   const nextSteps = fulfil ? (NEXT[o.fulfillmentStatus] ?? []).filter((s) => s === 'cancelled' || paid) : []
-  const advance = (s: string) => {
-    if (s === 'cancelled' && !window.confirm('Cancel this order? Stock is restored; a paid order will then need a refund.')) return
+  const advance = async (s: string) => {
+    if (s === 'cancelled' && !(await confirm({
+      title: 'Cancel order',
+      message: <>Cancel <b className="text-espresso">{a.fullName || o.email}</b>’s order? The items go back into stock.{paid && ' The customer has paid, so you will need to issue a refund.'}</>,
+      confirmLabel: 'Yes, cancel order', cancelLabel: 'No, keep it', icon: XCircle,
+    }))) return
     void act(() => api(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'status', status: s }) }), `Marked ${label(s)}`)
   }
   const units = o.items.reduce((n, i) => n + i.quantity, 0)
@@ -238,10 +243,14 @@ export function OrderDetailPage() {
               ...(o.refund ? [['Refunded', `${formatINR(o.refund.amount)} (${o.refund.status})`] as [string, React.ReactNode]] : []),
             ]} />
             {can('orders:refund') && (paid || o.paymentStatus === 'refund_pending') && (
-              <form className="mt-4 space-y-2 border-t border-line pt-4" onSubmit={(e) => {
+              <form className="mt-4 space-y-2 border-t border-line pt-4" onSubmit={async (e) => {
                 e.preventDefault()
                 const amount = Math.round(Number(refundAmt || o.total / 100) * 100)
-                if (!window.confirm(`Refund ${formatINR(amount)} to the customer via Razorpay? This cannot be undone.`)) return
+                if (!(await confirm({
+                  title: 'Issue refund',
+                  message: <>Refund <b className="text-espresso">{formatINR(amount)}</b> to the customer through Razorpay? This cannot be undone.</>,
+                  confirmLabel: `Yes, refund ${formatINR(amount)}`, icon: RotateCcw,
+                }))) return
                 void act(() => api(`/api/admin/orders/${o.id}/refund`, { method: 'POST', body: JSON.stringify({ amount, reason, idempotencyKey: refundKey }) }).then(() => setRefundKey(crypto.randomUUID())), 'Refund submitted')
               }}>
                 <Field label="Refund amount (₹)" hint="Defaults to the full order total. The server checks it against Razorpay."><input type="number" step="0.01" min="0" className="field" placeholder={String(o.total / 100)} value={refundAmt} onChange={(e) => setRefundAmt(e.target.value)} /></Field>

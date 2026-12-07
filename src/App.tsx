@@ -4,7 +4,7 @@ import { LogOut, Menu, MoreHorizontal, X } from 'lucide-react'
 import { GROUPS, NAV, TAB_BAR, isTopLevel, sectionFor } from './lib/nav'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Permission } from './lib/permissions'
-import { Spinner, ToastProvider } from './components/ui'
+import { ConfirmProvider, Spinner, ToastProvider, useConfirm } from './components/ui'
 import { Logo } from './components/Logo'
 import { Tip } from './components/Tip'
 import { LoginPage, NoAccessPage } from './pages/Login'
@@ -73,7 +73,16 @@ const AuditLogsPage = L(() => import("./pages/Misc"), "AuditLogsPage")
 function Shell() {
   const loc = useLocation()
   const { user, role, can, logout } = useAuth()
+  const confirm = useConfirm()
   const [open, setOpen] = useState(false)
+  const signOut = async () => {
+    const ok = await confirm({
+      title: 'Sign out', icon: LogOut, tone: 'brand',
+      message: <>Are you sure you want to sign out of the admin panel{user?.email ? <> as <b className="text-espresso">{user.email}</b></> : ''}? Any unsaved changes on this page will be lost.</>,
+      confirmLabel: 'Yes, sign out', cancelLabel: 'No, stay',
+    })
+    if (ok) void logout()
+  }
   const items = NAV.filter((n) => !n.perm || can(n.perm))
   const initial = (user?.email ?? '?')[0].toUpperCase()
   const top = isTopLevel(loc.pathname)
@@ -117,7 +126,7 @@ function Shell() {
       <div className="flex items-center gap-3 rounded-lg p-2">
         <div className="avatar h-9 w-9 text-sm">{initial}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-[0.8rem] font-medium text-white">{user?.email}</p><p className="text-xs capitalize text-ivory/50">{role}</p></div>
-        <Tip title="Sign out"><button onClick={() => logout()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
+        <Tip title="Sign out"><button onClick={() => void signOut()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
       </div>
     </div>
   )
@@ -190,6 +199,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+       <ConfirmProvider>
         <AuthProvider>
           <BrowserRouter>
             <Routes>
@@ -234,6 +244,7 @@ export default function App() {
             </Routes>
           </BrowserRouter>
         </AuthProvider>
+       </ConfirmProvider>
       </ToastProvider>
     </ErrorBoundary>
   )

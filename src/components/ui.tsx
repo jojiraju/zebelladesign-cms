@@ -200,6 +200,62 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 // eslint-disable-next-line react-refresh/only-export-components
 export const useToast = () => useContext(ToastCtx)
 
+/* ---------- confirm dialog (replaces the browser's confirm()) ---------- */
+export interface ConfirmOptions {
+  title: string
+  message: ReactNode
+  confirmLabel?: string
+  cancelLabel?: string
+  /** danger: red button and icon, for deleting or other changes that can't be undone. */
+  tone?: 'danger' | 'brand'
+  icon?: LucideIcon
+}
+type Pending = ConfirmOptions & { resolve(ok: boolean): void }
+const ConfirmCtx = createContext<(o: ConfirmOptions) => Promise<boolean>>(async () => false)
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState<Pending | null>(null)
+  const ask = useCallback((o: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ ...o, resolve })), [])
+  const answer = useCallback((ok: boolean) => setPending((p) => { p?.resolve(ok); return null }), [])
+
+  useEffect(() => {
+    if (!pending) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') answer(false) }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [pending, answer])
+
+  const danger = (pending?.tone ?? 'danger') === 'danger'
+  const Icon = pending?.icon ?? AlertCircle
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      {pending && (
+        // Phones: a sheet from the bottom (like Modal), full-width buttons in thumb reach. Larger screens: a centred card.
+        <div className="fixed inset-0 z-[70] grid place-items-end bg-espresso/50 backdrop-blur-[2px] sm:place-items-center sm:p-4" onMouseDown={() => answer(false)}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" onMouseDown={(e) => e.stopPropagation()}
+            className="confirm-pop relative max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-7 text-center shadow-2xl sm:max-w-md sm:rounded-3xl sm:px-8 sm:pb-6 sm:pt-8">
+            <span aria-hidden className="absolute left-1/2 top-2.5 h-1 w-10 -translate-x-1/2 rounded-full bg-line sm:hidden" />
+            <button type="button" onClick={() => answer(false)} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-taupe-deep transition hover:bg-ivory hover:text-espresso sm:right-4 sm:top-4 sm:h-9 sm:w-9"><X size={18} /></button>
+            <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full ring-[6px] sm:h-20 sm:w-20 sm:ring-8 ${danger ? 'bg-[#fbeeec] text-danger ring-[#fbeeec]/50' : 'bg-gold-soft text-gold-deep ring-gold-soft/50'}`}>
+              <Icon className="h-7 w-7 sm:h-[34px] sm:w-[34px]" strokeWidth={1.8} />
+            </span>
+            <h2 id="confirm-title" className="mt-4 font-serif text-xl text-espresso sm:mt-5 sm:text-2xl">{pending.title}</h2>
+            <div id="confirm-text" className="mt-2 break-words text-sm leading-relaxed text-taupe-deep">{pending.message}</div>
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:mt-7 sm:flex-row sm:justify-center">
+              <button type="button" autoFocus className="btn min-h-12 w-full justify-center sm:min-h-0 sm:w-auto sm:min-w-36" onClick={() => answer(false)}>{pending.cancelLabel ?? 'No, cancel'}</button>
+              <button type="button" className={`btn min-h-12 w-full justify-center sm:min-h-0 sm:w-auto sm:min-w-36 ${danger ? 'btn-danger-solid' : 'btn-solid'}`} onClick={() => answer(true)}>{pending.confirmLabel ?? 'Yes, continue'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </ConfirmCtx.Provider>
+  )
+}
+/** `if (!(await confirm({ title, message }))) return` — a styled replacement for window.confirm. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useConfirm = () => useContext(ConfirmCtx)
+
 export interface Stat { label: string; value: ReactNode; hint?: string; tone?: 'ok' | 'warn' | 'bad' | 'brand' | 'neutral'; active?: boolean; onClick?(): void }
 
 /** Row of headline figures above a list. Clickable stats act as quick filters. Scrolls sideways on phones. */

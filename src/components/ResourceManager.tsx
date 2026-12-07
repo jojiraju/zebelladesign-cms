@@ -8,7 +8,7 @@ import { errMsg, fmtDate, slugify, toPaise, toRupees } from '../lib/util'
 import { useAuth } from '../lib/auth'
 import type { Permission } from '../lib/permissions'
 import { ArrowLeft, FileText, Image as ImageIcon, Pencil, Plus, Save, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, Meta, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, useToast, type Stat } from './ui'
+import { Badge, Empty, ErrorBox, Field, IconButton, Meta, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, useConfirm, useToast, type Stat } from './ui'
 import { DataTable, type TableColumn } from './DataTable'
 import { SingleImage } from './ImageUploader'
 
@@ -95,12 +95,19 @@ function resourceStats(cfg: ResourceConfig, rows: Rec[]): Stat[] {
 export function ResourceManager({ cfg }: { cfg: ResourceConfig }) {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const nav = useNavigate()
   const { data, loading, error, reload } = useList<Rec>(cfg.endpoint)
   const writable = can(cfg.permission)
 
   async function remove(row: Doc<Rec>) {
-    if (!window.confirm(`Delete this ${cfg.singular.toLowerCase()}? This cannot be undone.`)) return
+    const name = String(row[titleCol.key] ?? '').trim()
+    const ok = await confirm({
+      title: `Delete ${cfg.singular.toLowerCase()}`,
+      message: <>Are you sure you want to delete {name ? <b className="text-espresso">“{name}”</b> : `this ${cfg.singular.toLowerCase()}`}? This cannot be undone.</>,
+      confirmLabel: 'Yes, delete it', icon: Trash2,
+    })
+    if (!ok) return
     try {
       await api(`${cfg.endpoint}/${row.id}`, { method: 'DELETE' })
       toast(`${cfg.singular} deleted`)

@@ -4,7 +4,7 @@ import { ArrowLeft, ClipboardList, Eye, Mail, Search, ShieldCheck } from 'lucide
 import { api, apiList } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { errMsg, fmtDate, formatINR } from '../lib/util'
-import { Badge, ErrorBox, IconButton, Meta, PageHeader, Section, StatStrip, useToast } from '../components/ui'
+import { Badge, ErrorBox, IconButton, Meta, PageHeader, Section, StatStrip, useConfirm, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { Select } from '../components/Select'
 import type { Order } from './Orders'
@@ -19,8 +19,12 @@ const Avatar = ({ c, size = 9 }: { c: Customer; size?: number }) => (
 /** Shared role change used by the list and the detail page. */
 function useRoleChange(onDone: (uid: string, role: string | null) => void) {
   const toast = useToast()
+  const confirm = useConfirm()
   return async (c: Customer, role: string | null) => {
-    if (!window.confirm(`${role ? `Grant "${role}" access to` : 'Remove staff access from'} ${c.email}?`)) return
+    const ok = await confirm(role
+      ? { title: 'Grant staff access', message: <>Give <b className="text-espresso">{c.email}</b> <b className="text-espresso">{role}</b> access to this admin panel?</>, confirmLabel: `Yes, make ${role}`, tone: 'brand', icon: ShieldCheck }
+      : { title: 'Remove staff access', message: <>Remove admin panel access from <b className="text-espresso">{c.email}</b>? They can still shop as a customer.</>, confirmLabel: 'Yes, remove access', icon: ShieldCheck })
+    if (!ok) return
     try { await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ uid: c.uid, role }) }); toast('Role updated'); onDone(c.uid, role) } catch (e) { toast(errMsg(e), 'error') }
   }
 }
