@@ -39,6 +39,11 @@ h1, h2, h3, .font-serif, .card-title { font-family: var(--font-serif); font-weig
 .btn-solid:hover:not(:disabled) { background: #7d2f48; border-color: #7d2f48; color: #fff; box-shadow: 0 6px 14px -6px rgba(106,37,64,.55); }
 .btn-danger { color: var(--color-danger); border-color: #efc4be; background: rgba(255,255,255,.85); }
 .btn-danger:hover:not(:disabled) { background: #fbeeec; border-color: #e19a91; color: var(--color-danger); }
+.btn-danger-solid { background: var(--color-danger); border-color: var(--color-danger); color: #fff; box-shadow: 0 1px 2px rgba(120,30,30,.25); }
+.btn-danger-solid:hover:not(:disabled) { filter: brightness(1.08); color: #fff; box-shadow: 0 6px 14px -6px rgba(160,40,40,.55); }
+.confirm-pop { animation: pop-in .18s ease-out; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (max-width: 639px) { .confirm-pop { animation: sheet-up .25s cubic-bezier(.2,.8,.2,1); } }
 .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
 .btn-ghost:hover:not(:disabled) { background: var(--color-gold-soft); border-color: transparent; box-shadow: none; }
 .btn-sm { min-height: 2.1rem; padding: 0 .85rem; font-size: .78rem; border-radius: .6rem; gap: .4rem; }
@@ -254,7 +259,8 @@ section.flex-col > .dt-wrap { flex: 1; display: flex; flex-direction: column; ju
 .sec-title::before { counter-increment: sec; content: counter(sec, decimal-leading-zero); font-family: var(--font-sans); font-size: .62rem; font-weight: 600; letter-spacing: .2em; color: var(--color-champagne); }
 
 /* cards: a little more couture */
-.card { position: relative; }
+/* In the components layer so position utilities on a card (sticky, lg:sticky…) still win; unlayered it overrode them. */
+@layer components { .card { position: relative; } }
 .card::after { content: ""; position: absolute; left: 1.4rem; right: 1.4rem; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(200,164,106,.6), transparent); pointer-events: none; }
 @media (max-width: 639px) { .card { padding: 1.1rem; border-radius: 1.1rem; } .card::after { left: 1.1rem; right: 1.1rem; } }
 

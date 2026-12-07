@@ -123,29 +123,62 @@ export function AreaChart({ data, format, label, tone = 'violet', tick }: { data
   )
 }
 
-/** Animated gradient bar chart. */
-export function BarChart({ data, format, label, tone = 'rose', tick }: { data: { label: string; value: number }[]; format(v: number): string; label: string; tone?: Tone; tick?(l: string): string }) {
+/** Whole-number axis steps that end at or above `max` (e.g. 1 → [0,1], 7 → [0,2,4,6,8]). */
+function niceTicks(max: number, count = 4) {
+  const raw = Math.max(1, max) / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = Math.max(1, [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag)
+  const top = Math.max(step, Math.ceil(max / step) * step)
+  return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step)
+}
+
+/** Animated gradient bar chart with a y-axis, hover tooltip and a screen-reader table. */
+export function BarChart({ data, format, label, tone = 'rose', tick, highlightLast }: { data: { label: string; value: number }[]; format(v: number): string; label: string; tone?: Tone; tick?(l: string): string; highlightLast?: boolean }) {
   const id = useId().replace(/:/g, '')
+  const [hover, setHover] = useState<number | null>(null)
   const [a, b] = TONE_COLORS[tone]
-  const max = Math.max(1, ...data.map((d) => d.value))
-  const W = 720, H = 200, pad = 8
-  const bw = data.length ? (W - pad * 2) / data.length : 0
   if (!data.length) return <p className="py-10 text-center text-sm text-taupe-deep">No verified payments in this period yet.</p>
+  const ticks = niceTicks(Math.max(...data.map((d) => d.value)))
+  const top = ticks[ticks.length - 1]
+  const W = 720, H = 210, padL = 34, padR = 6, padT = 10
+  const slot = (W - padL - padR) / data.length
+  const bw = Math.min(26, slot * 0.66)
+  const y = (v: number) => H - (v / top) * (H - padT)
+  const cx = (i: number) => padL + i * slot + slot / 2
+  const every = Math.ceil(data.length / 6)
+  const h = hover === null ? null : data[hover]
   return (
-    <figure>
-      <svg viewBox={`0 0 ${W} ${H + 28}`} role="img" aria-label={label} className="w-full">
-        <defs><linearGradient id={`b${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
-        {[0.25, 0.5, 0.75, 1].map((g) => <line key={g} x1={pad} x2={W - pad} y1={H - g * (H - 14)} y2={H - g * (H - 14)} stroke="#ece3dd" strokeDasharray="2 6" />)}
+    <figure className="relative">
+      <svg viewBox={`0 0 ${W} ${H + 30}`} role="img" aria-label={label} className="w-full" onMouseLeave={() => setHover(null)}>
+        <defs>
+          <linearGradient id={`b${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient>
+        </defs>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#e2d6d0' : '#efe6e1'} strokeDasharray={t === 0 ? undefined : '3 6'} />
+            <text x={padL - 10} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#9a8c88">{t}</text>
+          </g>
+        ))}
         {data.map((d, i) => {
-          const h = Math.max(d.value > 0 ? 3 : 0, (d.value / max) * (H - 14))
+          const bh = d.value > 0 ? Math.max(4, H - y(d.value)) : 0
+          const active = hover === i || (hover === null && highlightLast && i === data.length - 1)
+          const last = i === data.length - 1
           return (
-            <g key={d.label}>
-              <rect className="bar" style={{ animationDelay: `${i * 18}ms` }} x={pad + i * bw + bw * 0.18} y={H - h} width={bw * 0.64} height={h} rx={Math.min(2, bw * 0.25)} fill={`url(#b${id})`} opacity={d.value ? 1 : 0.25}><title>{`${d.label}: ${format(d.value)}`}</title></rect>
-              {(data.length <= 12 || i % Math.ceil(data.length / 10) === 0) && <text x={pad + i * bw + bw / 2} y={H + 18} textAnchor="middle" fontSize="10" fill="#9a8c88">{tick ? tick(d.label) : d.label.slice(-5)}</text>}
+            <g key={d.label} onMouseEnter={() => setHover(i)}>
+              <rect x={padL + i * slot} y={padT} width={slot} height={H - padT} fill={hover === i ? '#f6eeea' : 'transparent'} rx="6" />
+              {d.value > 0
+                ? <rect className="bar" style={{ animationDelay: `${i * 18}ms` }} x={cx(i) - bw / 2} y={H - bh} width={bw} height={bh} rx={Math.min(6, bw / 2)} fill={`url(#b${id})`} opacity={hover === null || active ? 1 : 0.55} />
+                : <rect x={cx(i) - bw / 2} y={H - 3} width={bw} height={3} rx="1.5" fill="#ece3dd" />}
+              {((i % every === 0 && data.length - 1 - i >= every / 2) || last) && <text x={cx(i)} y={H + 20} textAnchor={last ? 'end' : 'middle'} dx={last ? slot / 2 : 0} fontSize="11" fill={last && highlightLast ? '#5e2239' : '#9a8c88'} fontWeight={last && highlightLast ? 600 : 400}>{tick ? tick(d.label) : d.label.slice(-5)}</text>}
             </g>
           )
         })}
       </svg>
+      {h && hover !== null && (
+        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-espresso px-3 py-1.5 text-xs text-white shadow-xl" style={{ left: `${(cx(hover) / W) * 100}%`, top: `${(Math.min(y(h.value), H - 4) / (H + 30)) * 100}%`, marginTop: -8 }}>
+          <p className="text-white/60">{tick ? tick(h.label) : h.label}</p><p className="font-semibold">{format(h.value)}</p>
+        </div>
+      )}
       <div className="sr-only"><table><caption>{label}</caption><tbody>{data.map((d) => <tr key={d.label}><th>{d.label}</th><td>{format(d.value)}</td></tr>)}</tbody></table></div>
     </figure>
   )

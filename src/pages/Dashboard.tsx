@@ -22,6 +22,20 @@ const orderCols: TableColumn<OrderRow>[] = [
   { name: 'Total', right: true, cell: (o) => <b>{formatINR(o.total)}</b> },
 ]
 
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const dayLabel = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+
+/** One entry per day for the last `days` days (oldest first), zero where the server had no orders. */
+function fillDays(stats: DayStat[], days: number): DayStat[] {
+  const byDay = new Map(stats.map((s) => [s.day.slice(0, 10), s]))
+  const today = new Date()
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1 - i))
+    const key = dayKey(d)
+    return byDay.get(key) ?? { day: key, orders: 0, revenue: 0 }
+  })
+}
+
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
 
 export default function Dashboard() {
@@ -47,19 +61,20 @@ export default function Dashboard() {
   }, [can])
 
   const sum = stats ? summarise(stats) : null
-  const half = stats ? Math.floor(stats.length / 2) : 0
+  // The server only returns days that had orders: lay them over every one of the last 30 days, so charts show gaps as zero.
+  const series = fillDays(stats ?? [], 30)
+  const half = Math.floor(series.length / 2)
   const trend = (k: 'revenue' | 'orders') => {
-    if (!stats || half < 2) return null
-    const prev = stats.slice(0, half).reduce((n, d) => n + (d[k] || 0), 0)
-    const cur = stats.slice(half).reduce((n, d) => n + (d[k] || 0), 0)
+    if (!stats?.length) return null
+    const prev = series.slice(0, half).reduce((n, d) => n + (d[k] || 0), 0)
+    const cur = series.slice(half).reduce((n, d) => n + (d[k] || 0), 0)
     return prev ? ((cur - prev) / prev) * 100 : null
   }
   const first = !counts || counts.products === 0
   const name = (user?.displayName || user?.email || '').split(/[@ ]/)[0]
 
-  // Charts always render: with no sales yet they draw a flat ghost series over the last 30 days.
-  const series = stats && stats.length ? stats : Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5); return { day: d.toISOString().slice(0, 10), orders: 0, revenue: 0 } as DayStat })
   const noSales = !sum || sum.orders === 0
+  const busiest = series.reduce((m, d) => (d.orders > m.orders ? d : m), series[0])
   const recent = (orders ?? []).slice(0, 8)
   const statusMix = Object.entries((orders ?? []).reduce<Record<string, number>>((m, o) => { const k = o.fulfillmentStatus || 'processing'; m[k] = (m[k] ?? 0) + 1; return m }, {}))
   const PALETTE = ['#8f3a55', '#c8a46a', '#b9a4b0', '#5a7a5f', '#d9a0a0']
@@ -118,7 +133,7 @@ export default function Dashboard() {
               <div><h2 className="card-title">Revenue trend</h2><p className="mt-0.5 text-xs text-taupe-deep">Average order value <b className="text-ink">{formatINR(sum.aov)}</b></p></div>
               <span className="pill">Daily · 30 days</span>
             </div>
-            <Ghost on={noSales}><AreaChart tone="violet" label="Daily revenue, last 30 days" data={series.map((s) => ({ label: s.day, value: s.revenue }))} format={formatINR} /></Ghost>
+            <Ghost on={noSales}><AreaChart tone="violet" label="Daily revenue, last 30 days" data={series.map((s) => ({ label: s.day, value: s.revenue }))} format={formatINR} tick={dayLabel} /></Ghost>
           </section>
           <section className="card">
             <div className="mb-3 flex items-center justify-between"><h2 className="card-title">Order status</h2><span className="pill">Recent</span></div>
@@ -131,7 +146,19 @@ export default function Dashboard() {
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <section className="card">
             <div className="mb-3 flex items-center justify-between"><h2 className="card-title">Orders per day</h2><span className="pill">30 days</span></div>
-            <Ghost on={noSales}><BarChart tone="sky" label="Orders per day, last 30 days" data={series.map((s) => ({ label: s.day, value: s.orders }))} format={(v) => `${v} orders`} /></Ghost>
+            <dl className="mb-4 grid grid-cols-3 gap-2">
+              {[
+                { k: 'Total', v: String(sum.orders) },
+                { k: 'Daily avg', v: (sum.orders / series.length).toFixed(1) },
+                { k: 'Busiest', v: busiest?.orders ? dayLabel(busiest.day) : '—' },
+              ].map((x) => (
+                <div key={x.k} className="rounded-xl bg-[#f7f1ee] px-3 py-2">
+                  <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-taupe-deep">{x.k}</dt>
+                  <dd className="mt-0.5 font-serif text-lg leading-tight text-espresso">{x.v}</dd>
+                </div>
+              ))}
+            </dl>
+            <Ghost on={noSales}><BarChart tone="violet" label="Orders per day, last 30 days" data={series.map((s) => ({ label: s.day, value: s.orders }))} format={(v) => `${v} ${v === 1 ? 'order' : 'orders'}`} tick={dayLabel} highlightLast /></Ghost>
           </section>
           <section className="card">
             <div className="mb-4 flex items-center justify-between"><h2 className="card-title">Sales by category</h2><span className="pill">Revenue</span></div>

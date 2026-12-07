@@ -4,7 +4,7 @@ import { LogOut, Menu, MoreHorizontal, X } from 'lucide-react'
 import { GROUPS, NAV, TAB_BAR, isTopLevel, sectionFor } from './lib/nav'
 import { AuthProvider, useAuth } from './lib/auth'
 import type { Permission } from './lib/permissions'
-import { Spinner, ToastProvider } from './components/ui'
+import { ConfirmProvider, Spinner, ToastProvider, useConfirm } from './components/ui'
 import { Logo } from './components/Logo'
 import { Tip } from './components/Tip'
 import { LoginPage, NoAccessPage } from './pages/Login'
@@ -54,23 +54,35 @@ const SettingsPage = L(() => import("./pages/Settings"), "default")
 const CategoriesPage = L(() => import("./pages/resources"), "CategoriesPage")
 const CollectionsPage = L(() => import("./pages/resources"), "CollectionsPage")
 const CouponsPage = L(() => import("./pages/resources"), "CouponsPage")
-const BannersPage = L(() => import("./pages/resources"), "BannersPage")
+const BannersPage = lazy(() => import("./pages/Banners"))
+const AdvertisementsPage = L(() => import("./pages/resources"), "AdvertisementsPage")
+const AdvertisementEditPage = L(() => import("./pages/resources"), "AdvertisementEditPage")
 const TestimonialsPage = L(() => import("./pages/resources"), "TestimonialsPage")
 const CategoryEditPage = L(() => import("./pages/resources"), "CategoryEditPage")
 const CollectionEditPage = L(() => import("./pages/resources"), "CollectionEditPage")
 const CouponEditPage = L(() => import("./pages/resources"), "CouponEditPage")
-const BannerEditPage = L(() => import("./pages/resources"), "BannerEditPage")
 const TestimonialEditPage = L(() => import("./pages/resources"), "TestimonialEditPage")
 const InventoryAdjustPage = L(() => import("./pages/Inventory"), "InventoryAdjustPage")
 const InventoryHistoryPage = L(() => import("./pages/Inventory"), "InventoryHistoryPage")
 const CustomerDetailPage = L(() => import("./pages/Customers"), "CustomerDetailPage")
 const NewsletterPage = L(() => import("./pages/Misc"), "NewsletterPage")
+const MessagesPage = lazy(() => import("./pages/Messages"))
+const MessageDetailPage = L(() => import("./pages/Messages"), "MessageDetailPage")
 const AuditLogsPage = L(() => import("./pages/Misc"), "AuditLogsPage")
 
 function Shell() {
   const loc = useLocation()
   const { user, role, can, logout } = useAuth()
+  const confirm = useConfirm()
   const [open, setOpen] = useState(false)
+  const signOut = async () => {
+    const ok = await confirm({
+      title: 'Sign out', icon: LogOut, tone: 'brand',
+      message: <>Are you sure you want to sign out of the admin panel{user?.email ? <> as <b className="text-espresso">{user.email}</b></> : ''}? Any unsaved changes on this page will be lost.</>,
+      confirmLabel: 'Yes, sign out', cancelLabel: 'No, stay',
+    })
+    if (ok) void logout()
+  }
   const items = NAV.filter((n) => !n.perm || can(n.perm))
   const initial = (user?.email ?? '?')[0].toUpperCase()
   const top = isTopLevel(loc.pathname)
@@ -114,7 +126,7 @@ function Shell() {
       <div className="flex items-center gap-3 rounded-lg p-2">
         <div className="avatar h-9 w-9 text-sm">{initial}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-[0.8rem] font-medium text-white">{user?.email}</p><p className="text-xs capitalize text-ivory/50">{role}</p></div>
-        <Tip title="Sign out"><button onClick={() => logout()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
+        <Tip title="Sign out"><button onClick={() => void signOut()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-lg text-ivory/60 hover:bg-ivory/10 hover:text-white"><LogOut size={16} /></button></Tip>
       </div>
     </div>
   )
@@ -187,6 +199,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+       <ConfirmProvider>
         <AuthProvider>
           <BrowserRouter>
             <Routes>
@@ -212,13 +225,17 @@ export default function App() {
                 <Route path="customers" element={<Need perm="customers:read"><CustomersPage /></Need>} />
                 <Route path="customers/:uid" element={<Need perm="customers:read"><CustomerDetailPage /></Need>} />
                 <Route path="content" element={<Need perm="content:write"><ContentPage /></Need>} />
+                <Route path="advertisements" element={<Need perm="content:write"><AdvertisementsPage /></Need>} />
+                <Route path="advertisements/new" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
+                <Route path="advertisements/:id" element={<Need perm="content:write"><AdvertisementEditPage /></Need>} />
                 <Route path="banners" element={<Need perm="content:write"><BannersPage /></Need>} />
-                <Route path="banners/new" element={<Need perm="content:write"><BannerEditPage /></Need>} />
-                <Route path="banners/:id" element={<Need perm="content:write"><BannerEditPage /></Need>} />
+                <Route path="banners/*" element={<Navigate to="/banners" replace />} />
                 <Route path="testimonials" element={<Need perm="content:write"><TestimonialsPage /></Need>} />
                 <Route path="testimonials/new" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="testimonials/:id" element={<Need perm="content:write"><TestimonialEditPage /></Need>} />
                 <Route path="newsletter" element={<Need perm="roles:manage"><NewsletterPage /></Need>} />
+          <Route path="messages" element={<Need perm="content:write"><MessagesPage /></Need>} />
+          <Route path="messages/:id" element={<Need perm="content:write"><MessageDetailPage /></Need>} />
                 <Route path="analytics" element={<Need perm="analytics:read"><Analytics /></Need>} />
                 <Route path="settings" element={<Need perm="content:write"><SettingsPage /></Need>} />
                 <Route path="audit-logs" element={<Need perm="audit:read"><AuditLogsPage /></Need>} />
@@ -227,6 +244,7 @@ export default function App() {
             </Routes>
           </BrowserRouter>
         </AuthProvider>
+       </ConfirmProvider>
       </ToastProvider>
     </ErrorBoundary>
   )

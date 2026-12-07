@@ -4,8 +4,8 @@ import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
-import { Archive, ArrowLeft, Clapperboard, Eye, EyeOff, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
-import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, Switch, Tabs, useToast } from '../components/ui'
+import { Archive, ArrowLeft, Clapperboard, Eye, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
+import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, Tabs, useConfirm, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
 import { Tip } from '../components/Tip'
@@ -27,6 +27,7 @@ const totalStock = (p: Pick<Product, 'variants'>) => (p.variants ?? []).reduce((
 export function ProductsPage() {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const { data, loading, error, reload } = useList<Product>('/api/admin/products', { limit: 2000 })
   const [status, setStatus] = useState('all')
   const [layout, setLayoutState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem('zb.products.layout') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
@@ -47,7 +48,7 @@ export function ProductsPage() {
   const writable = can('catalog:write')
 
   async function setProductStatus(id: string, next: Product['status']) {
-    try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); reload() } catch (e) { toast(errMsg(e), 'error') }
+    try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); toast(next === 'published' ? 'Product published' : next === 'archived' ? 'Product archived' : 'Product moved to draft'); reload() } catch (e) { toast(errMsg(e), 'error'); throw e }
   }
 
   const columns: TableColumn<Doc<Product>>[] = [
@@ -58,16 +59,19 @@ export function ProductsPage() {
       </div>) },
     { id: 'price', name: 'Price', sortable: true, selector: (p) => p.salePrice && p.salePrice < p.price ? p.salePrice : p.price, minWidth: '120px', cell: (p) => (p.salePrice && p.salePrice < p.price ? <span><b>{formatINR(p.salePrice)}</b> <s className="text-xs text-taupe-deep">{formatINR(p.price)}</s></span> : formatINR(p.price)) },
     { id: 'stock', name: 'Available', sortable: true, selector: (p) => totalStock(p), minWidth: '120px', cell: (p) => { const n = totalStock(p); return n <= 0 ? <Badge tone="bad">Sold out</Badge> : n <= p.lowStockThreshold ? <Badge tone="warn">{n} low</Badge> : <b>{n}</b> } },
-    { id: 'status', name: 'Status', sortable: true, selector: (p) => p.status, minWidth: '120px', cell: (p) => <Badge tone={p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'}>{p.status}</Badge> },
+    { id: 'status', name: 'Status', sortable: true, selector: (p) => p.status, minWidth: '120px', cell: (p) => p.status === 'archived' || !writable
+      ? <Badge tone={p.status === 'published' ? 'ok' : p.status === 'archived' ? 'bad' : 'neutral'}>{p.status}</Badge>
+      : <StatusToggle checked={p.status === 'published'} onLabel="Published" offLabel="Draft" onChange={(v) => setProductStatus(p.id, v ? 'published' : 'draft')} /> },
     { name: '', right: true, minWidth: '150px', cell: (p) => !writable ? null : (
       <div className="flex gap-1.5">
         <IconButton label="Edit" to={`/products/${p.id}`} tone="brand"><Pencil size={15} /></IconButton>
-        {p.status === 'published'
-          ? <IconButton label="Unpublish" onClick={() => setProductStatus(p.id, 'draft')}><EyeOff size={15} /></IconButton>
-          : p.status === 'archived' ? <IconButton label="Restore as draft" onClick={() => setProductStatus(p.id, 'draft')}><Eye size={15} /></IconButton>
-          : <IconButton label="Publish" onClick={() => setProductStatus(p.id, 'published')}><Eye size={15} /></IconButton>}
+        {p.status === 'archived' && <IconButton label="Restore as draft" onClick={() => void setProductStatus(p.id, 'draft').catch(() => undefined)}><Eye size={15} /></IconButton>}
         {/* Products that have sold are archived, never hard-deleted, so order history stays intact. */}
-        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => { if (window.confirm('Archive this product? It will disappear from the storefront but keep its order history.')) void setProductStatus(p.id, 'archived') }}><Archive size={15} /></IconButton>}
+        {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => void confirm({
+          title: 'Archive product',
+          message: <>Archive <b className="text-espresso">“{p.name}”</b>? It disappears from the website but keeps its order history. You can restore it later.</>,
+          confirmLabel: 'Yes, archive it', icon: Archive,
+        }).then((ok) => { if (ok) return setProductStatus(p.id, 'archived') }).catch(() => undefined)}><Archive size={15} /></IconButton>}
       </div>) },
   ]
 
@@ -174,6 +178,18 @@ function ProductPreview({ p, price, sale, compact = false }: { p: Product; price
   )
 }
 
+const variantName = (v: Variant) => [v.size, v.color].filter(Boolean).join(' / ') || 'Default'
+
+/** Stock of a saved variant, with a link to change it on the Update stock page (where changes are logged). */
+function StockCell({ v, pid }: { v: Variant; pid: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap pb-2 text-sm sm:pb-0">
+      <span><b>{v.stock}</b> <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span>
+      <Link to={`/inventory/${pid}/adjust?v=${encodeURIComponent(v.id)}`} className="btn btn-sm">Update</Link>
+    </span>
+  )
+}
+
 /* ============================== editor ============================== */
 const blank: Product = {
   name: '', slug: '', sku: '', description: '', fabric: '', care: '', sizeGuide: '', categoryId: '', categorySlug: '', collectionIds: [], images: [],
@@ -214,12 +230,19 @@ export function ProductEditorPage() {
   function generateVariants() {
     const sizes = sizesText.split(',').map((s) => s.trim()).filter(Boolean)
     const colors = colorsText.split(',').map((s) => s.trim()).filter(Boolean)
-    const existing = new Map(p!.variants.map((v) => [v.id, v]))
     const combos: { size?: string; color?: string }[] = []
     for (const s of sizes.length ? sizes : [undefined]) for (const c of colors.length ? colors : [undefined]) combos.push({ size: s, color: c })
+    // Match existing rows by what they show, not their ID: a renamed row keeps its old ID.
+    const same = (a?: string, b?: string) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
+    const used = new Set(p!.variants.map((v) => v.id))
     const next: Variant[] = combos.map(({ size, color }) => {
-      const vid = slugify([size, color].filter(Boolean).join('-')) || 'default'
-      return existing.get(vid) ?? { id: vid, sku: [p!.sku, size, color].filter(Boolean).join('-').toUpperCase().replace(/\s+/g, ''), size, color, stock: 0, reserved: 0 }
+      const found = p!.variants.find((v) => same(v.size, size) && same(v.color, color))
+      if (found) return found
+      const base = slugify([size, color].filter(Boolean).join('-')) || 'default'
+      let vid = base
+      for (let n = 2; used.has(vid); n++) vid = `${base}-${n}`
+      used.add(vid)
+      return { id: vid, sku: [p!.sku, size, color].filter(Boolean).join('-').toUpperCase().replace(/\s+/g, ''), size, color, stock: 0, reserved: 0 }
     })
     set('variants', next)
   }
@@ -235,6 +258,9 @@ export function ProductEditorPage() {
     if (toPaise(price) <= 0) errs.push('Enter a price above zero.')
     if (sale && toPaise(sale) >= toPaise(price)) errs.push('Sale price must be lower than the regular price (or leave it empty).')
     if (!p.variants.length) errs.push('Add at least one size/colour variant (or generate a single default one).')
+    const labels = p.variants.map((v) => `${(v.size ?? '').trim().toLowerCase()}|${(v.color ?? '').trim().toLowerCase()}`)
+    const dup = p.variants.find((_, i) => labels.indexOf(labels[i]) !== i)
+    if (dup) errs.push(`"${variantName(dup)}" is listed twice. Change the size or colour of one of them.`)
     if (p.status === 'published' && !p.images.length) errs.push('Add at least one image before publishing.')
     if (errs.length) return toast(errs[0], 'error')
     setBusy(true)
@@ -266,7 +292,8 @@ export function ProductEditorPage() {
           </Section>
 
           <Section title="Images" hint="The first image is the cover — hover an image to reorder or remove it." icon={ImageIcon} tone="violet">
-            <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`} />
+            <GalleryEditor images={p.images} onChange={(v) => set('images', v)} folder={`products/${pid}`}
+              hint="Recommended 1200 × 1600 px (portrait 3 : 4), the same size for every photo. Used on phones and computers alike. Keep the outfit centred with a little space around it, because the large view on computers trims a bit from the top and bottom." />
           </Section>
 
           <Section title="Reel" hint="A short video of this piece for Shop From Reels." icon={Clapperboard} tone="rose">
@@ -289,39 +316,41 @@ export function ProductEditorPage() {
               <ul className="mt-5 space-y-2.5 sm:hidden">
                 {p.variants.map((v) => (
                   <li key={v.id} className="rounded-xl border border-line bg-white p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-medium">{[v.size, v.color].filter(Boolean).join(' / ') || 'Default'}</p>
-                      {v.color && <input type="color" aria-label={`Swatch for ${v.color}`} value={v.colorHex || '#d8cbb8'} onChange={(e) => patchVariant(v.id, { colorHex: e.target.value })} className="h-8 w-10 rounded" />}
+                    <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                      <label className="block"><span className="label !text-[0.68rem]">Size</span><input className="field" value={v.size ?? ''} placeholder="—" onChange={(e) => patchVariant(v.id, { size: e.target.value || undefined })} /></label>
+                      <label className="block"><span className="label !text-[0.68rem]">Colour</span><input className="field" value={v.color ?? ''} placeholder="—" onChange={(e) => patchVariant(v.id, { color: e.target.value || undefined })} /></label>
+                      {v.color ? <input type="color" aria-label={`Swatch for ${v.color}`} value={v.colorHex || '#d8cbb8'} onChange={(e) => patchVariant(v.id, { colorHex: e.target.value })} className="mb-1 h-9 w-10 rounded" /> : <span className="w-10" />}
                     </div>
                     <div className="mt-2 grid grid-cols-[1fr_auto] items-end gap-2">
                       <label className="block"><span className="label !text-[0.68rem]">SKU</span><input className="field" value={v.sku} onChange={(e) => patchVariant(v.id, { sku: e.target.value.toUpperCase() })} /></label>
                       {isNew
                         ? <label className="block"><span className="label !text-[0.68rem]">Stock</span><input type="number" min={0} className="field w-24" value={v.stock} onChange={(e) => patchVariant(v.id, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
-                        : <p className="pb-2 text-sm"><b>{v.stock}</b> <span className="text-xs text-taupe-deep">({v.reserved} held)</span></p>}
+                        : <StockCell v={v} pid={id!} />}
                     </div>
                   </li>
                 ))}
               </ul>
               <div className="mt-5 hidden overflow-x-auto rounded-xl border border-line sm:block">
-                <table className="w-full min-w-[34rem] border-collapse">
-                  <thead><tr><th className="th">Variant</th><th className="th">SKU</th><th className="th">Colour swatch</th><th className="th">Stock</th></tr></thead>
+                <table className="w-full min-w-[40rem] border-collapse">
+                  <thead><tr><th className="th">Size</th><th className="th">Colour</th><th className="th">SKU</th><th className="th">Swatch</th><th className="th">Stock</th></tr></thead>
                   <tbody>
                     {p.variants.map((v) => (
                       <tr key={v.id}>
-                        <td className="td">{[v.size, v.color].filter(Boolean).join(' / ') || 'Default'}</td>
+                        <td className="td"><input className="field !min-h-9 w-24" aria-label="Size" value={v.size ?? ''} placeholder="—" onChange={(e) => patchVariant(v.id, { size: e.target.value || undefined })} /></td>
+                        <td className="td"><input className="field !min-h-9 w-32" aria-label="Colour" value={v.color ?? ''} placeholder="—" onChange={(e) => patchVariant(v.id, { color: e.target.value || undefined })} /></td>
                         <td className="td"><input className="field !min-h-9" value={v.sku} onChange={(e) => patchVariant(v.id, { sku: e.target.value.toUpperCase() })} /></td>
                         <td className="td">{v.color ? <input type="color" aria-label={`Swatch for ${v.color}`} value={v.colorHex || '#d8cbb8'} onChange={(e) => patchVariant(v.id, { colorHex: e.target.value })} className="h-9 w-14" /> : '—'}</td>
                         <td className="td">
                           {isNew
                             ? <input type="number" min={0} className="field !min-h-9 w-24" value={v.stock} onChange={(e) => patchVariant(v.id, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
-                            : <Tip title="Adjust on the Inventory page"><span>{v.stock} <span className="text-xs text-taupe-deep">({v.reserved} held)</span></span></Tip>}
+                            : <StockCell v={v} pid={id!} />}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {!isNew && <p className="mt-2 text-xs text-taupe-deep">Stock for existing variants is changed on the <Link className="link" to="/inventory">Inventory</Link> page so every change is logged.</p>}
+              {!isNew && <p className="mt-2 text-xs text-taupe-deep">Fix a size or colour name by typing over it, then save; its stock stays the same. To change stock, tap <b>Update</b> next to the number, so every change is logged.</p>}
               </>
             )}
           </Section>

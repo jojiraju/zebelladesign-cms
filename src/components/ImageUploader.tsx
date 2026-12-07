@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Ruler, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { errMsg } from '../lib/util'
 import { useToast } from './ui'
@@ -50,7 +50,7 @@ const Prompt = ({ text }: { text: string }) => (
 )
 
 /** Multi-image gallery editor with reorder (first image is the primary/cover image). */
-export function GalleryEditor({ images, onChange, folder }: { images: Img[]; onChange(next: Img[]): void; folder: string }) {
+export function GalleryEditor({ images, onChange, folder, hint }: { images: Img[]; onChange(next: Img[]): void; folder: string; hint?: string }) {
   const [busy, setBusy] = useState(false)
   const toast = useToast()
 
@@ -74,6 +74,7 @@ export function GalleryEditor({ images, onChange, folder }: { images: Img[]; onC
 
   return (
     <div className="space-y-4">
+      {hint && <SizeHint text={hint} />}
       {images.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {images.map((img, i) => (
@@ -130,8 +131,13 @@ export function VideoField({ value, onChange, folder, label, onBusyChange }: { v
   )
 }
 
+/** Recommended size and how the website crops the picture, shown above an upload area. */
+function SizeHint({ text }: { text: string }) {
+  return <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-ivory px-2.5 py-1.5 text-xs leading-relaxed text-taupe-deep"><Ruler size={13} className="mt-0.5 shrink-0 text-gold-deep" />{text}</p>
+}
+
 /** Single image field (banners, categories, hero…). */
-export function SingleImage({ value, onChange, folder, label }: { value?: string; onChange(url: string): void; folder: string; label: string }) {
+export function SingleImage({ value, onChange, folder, label, hint }: { value?: string; onChange(url: string): void; folder: string; label: string; hint?: string }) {
   const [busy, setBusy] = useState(false)
   const toast = useToast()
   async function pick(files: File[]) {
@@ -144,9 +150,10 @@ export function SingleImage({ value, onChange, folder, label }: { value?: string
   return (
     <div>
       <span className="label">{label}</span>
+      {hint && <SizeHint text={hint} />}
       {value ? (
         <div className="group relative overflow-hidden rounded-xl border border-line bg-cream">
-          <img src={value} alt="" className="h-40 w-full object-cover" />
+          <img src={value} alt="" className="mx-auto h-72 w-full object-contain" />
           <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
             <label className="btn btn-sm cursor-pointer">{busy ? 'Uploading…' : 'Replace'}<input type="file" accept={OK_IMG.join(',')} hidden onChange={(e) => { void pick(Array.from(e.target.files ?? [])); e.target.value = '' }} /></label>
             <button type="button" className="btn btn-sm btn-danger" onClick={() => onChange('')}>Remove</button>
