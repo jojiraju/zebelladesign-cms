@@ -40,7 +40,7 @@ h1, h2, h3, .font-serif, .card-title { font-family: var(--font-serif); font-weig
 .btn-danger { color: var(--color-danger); border-color: #efc4be; background: rgba(255,255,255,.85); }
 .btn-danger:hover:not(:disabled) { background: #fbeeec; border-color: #e19a91; color: var(--color-danger); }
 .btn-danger-solid { background: var(--color-danger); border-color: var(--color-danger); color: #fff; box-shadow: 0 1px 2px rgba(120,30,30,.25); }
-.btn-danger-solid:hover:not(:disabled) { filter: brightness(1.08); color: #fff; box-shadow: 0 6px 14px -6px rgba(160,40,40,.55); }
+.btn-danger-solid:hover:not(:disabled) { background: var(--color-danger); border-color: var(--color-danger); filter: brightness(1.08); color: #fff; box-shadow: 0 6px 14px -6px rgba(160,40,40,.55); }
 .confirm-pop { animation: pop-in .18s ease-out; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (max-width: 639px) { .confirm-pop { animation: sheet-up .25s cubic-bezier(.2,.8,.2,1); } }
