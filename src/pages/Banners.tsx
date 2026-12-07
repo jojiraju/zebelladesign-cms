@@ -27,8 +27,8 @@ export default function BannersPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <SingleImage label="Desktop image (2700 × 1000 px, 27 : 10)" folder="content/hero" value={h.imageUrl} onChange={(u) => patch({ imageUrl: u, textInImage: true })}
                     hint="Fills the full width on tablets and computers. Put the text and button in the picture, at least 100 px in from every edge." />
-                  <SingleImage label="Mobile image (1080 × 1920 px, 9 : 16)" folder="content/hero" value={h.mobileImageUrl} onChange={(u) => patch({ mobileImageUrl: u })}
-                    hint="Fills the phone screen. No text in this one: the website writes the description over the bottom, so keep the face and outfit in the top two-thirds." />
+                  <SingleImage label="Mobile image (1080 × 1920 px, 9 : 16)" folder="content/hero" value={h.mobileImageUrl} onChange={(u) => patch({ mobileImageUrl: u, textInImage: true })}
+                    hint="Fills the phone screen, shown as is with no text added. Put the text and button in the picture; keep the top 100 px clear for the menu and logo, and the bottom 200 px clear for the slider dots and the bottom bar." />
                   <Field label="Link" hint="Where visitors go when they tap the banner."><input className="field" placeholder="/shop" value={h.ctaHref ?? ''} onChange={(e) => patch({ ctaHref: e.target.value })} /></Field>
                   <Field label="Image description" hint="Read aloud by screen readers and used by search engines — what the banner says."><input className="field" value={h.heading ?? ''} onChange={(e) => patch({ heading: e.target.value })} /></Field>
                 </div>
