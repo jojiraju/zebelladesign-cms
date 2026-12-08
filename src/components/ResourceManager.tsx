@@ -294,9 +294,9 @@ export function ResourceEditor({ cfg }: { cfg: ResourceConfig }) {
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <section className="card overflow-hidden !p-0">
             {imageFields.length > 0 && (
-              <div className="relative aspect-[4/3] bg-cream">
-                {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm text-taupe-deep">No image yet</div>}
-                <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />
+              // The whole picture at its own shape (categories are portrait, ads are wide), so nothing is cut off.
+              <div className="relative bg-cream">
+                {cover ? <img src={cover} alt="" className="mx-auto block h-auto max-h-[32rem] w-full object-contain" /> : <div className="grid aspect-[4/3] place-items-center text-sm text-taupe-deep">No image yet</div>}
               </div>
             )}
             <div className="p-4">
