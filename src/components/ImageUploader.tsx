@@ -81,7 +81,7 @@ export function GalleryEditor({ images, onChange, folder, hint }: { images: Img[
             <li key={img.url + i} className="group relative overflow-hidden rounded-xl border border-line bg-cream shadow-sm transition hover:shadow-lg">
               <img src={img.url} alt={img.alt ?? ''} className="aspect-[3/4] w-full object-cover transition duration-300 group-hover:scale-105" />
               {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-espresso px-2.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-[#e8cf9e] shadow">Cover</span>}
-              <div className="absolute inset-x-0 bottom-0 flex translate-y-full justify-between bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 text-white transition group-hover:translate-y-0 group-focus-within:translate-y-0">
+              <div className="absolute inset-x-0 bottom-0 flex translate-y-full justify-between bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 text-white transition group-hover:translate-y-0 group-focus-within:translate-y-0 [@media(hover:none)]:translate-y-0">
                 <Tip title="Move earlier" wrap><button type="button" aria-label="Move earlier" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowLeft size={15} /></button></Tip>
                 <Tip title="Remove image"><button type="button" aria-label="Remove image" onClick={() => onChange(images.filter((_, k) => k !== i))} className="grid h-8 w-8 place-items-center rounded-lg bg-red-500/80 hover:bg-red-500"><Trash2 size={15} /></button></Tip>
                 <Tip title="Move later" wrap><button type="button" aria-label="Move later" onClick={() => move(i, 1)} disabled={i === images.length - 1} className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 backdrop-blur hover:bg-white/35 disabled:opacity-30"><ArrowRight size={15} /></button></Tip>
@@ -154,7 +154,7 @@ export function SingleImage({ value, onChange, folder, label, hint }: { value?: 
       {value ? (
         <div className="group relative overflow-hidden rounded-xl border border-line bg-cream">
           <img src={value} alt="" className="mx-auto h-72 w-full object-contain" />
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:items-end [@media(hover:none)]:bg-transparent [@media(hover:none)]:pb-3 [@media(hover:none)]:opacity-100">
             <label className="btn btn-sm cursor-pointer">{busy ? 'Uploading…' : 'Replace'}<input type="file" accept={OK_IMG.join(',')} hidden onChange={(e) => { void pick(Array.from(e.target.files ?? [])); e.target.value = '' }} /></label>
             <button type="button" className="btn btn-sm btn-danger" onClick={() => onChange('')}>Remove</button>
           </div>
