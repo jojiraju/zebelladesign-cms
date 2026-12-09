@@ -4,7 +4,7 @@ import { useList, type Doc } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
 import { errMsg, formatINR, slugify, toPaise, toRupees } from '../lib/util'
-import { Archive, ArrowLeft, Clapperboard, Eye, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag } from 'lucide-react'
+import { Archive, ArrowLeft, Clapperboard, Eye, FileText, FolderTree, Image as ImageIcon, LayoutGrid, Layers, List, Pencil, Plus, Save, Search, Tag, Trash2 } from 'lucide-react'
 import { Badge, Empty, ErrorBox, Field, IconButton, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, Tabs, useConfirm, useToast } from '../components/ui'
 import { DataTable, type TableColumn } from '../components/DataTable'
 import { RichField } from '../components/RichText'
@@ -51,6 +51,10 @@ export function ProductsPage() {
     try { await api(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }); toast(next === 'published' ? 'Product published' : next === 'archived' ? 'Product archived' : 'Product moved to draft'); reload() } catch (e) { toast(errMsg(e), 'error'); throw e }
   }
 
+  async function deleteProduct(id: string) {
+    try { await api(`/api/admin/products/${id}`, { method: 'DELETE' }); toast('Product deleted'); reload() } catch (e) { toast(errMsg(e), 'error') }
+  }
+
   const columns: TableColumn<Doc<Product>>[] = [
     { id: 'name', name: 'Product', sortable: true, selector: (p) => p.name, grow: 2.4, minWidth: '260px', cell: (p) => (
       <div className="flex min-w-0 items-center gap-3">
@@ -66,7 +70,13 @@ export function ProductsPage() {
       <div className="flex gap-1.5">
         <IconButton label="Edit" to={`/products/${p.id}`} tone="brand"><Pencil size={15} /></IconButton>
         {p.status === 'archived' && <IconButton label="Restore as draft" onClick={() => void setProductStatus(p.id, 'draft').catch(() => undefined)}><Eye size={15} /></IconButton>}
-        {/* Products that have sold are archived, never hard-deleted, so order history stays intact. */}
+        {/* Ordered products are only ever archived, so order history stays intact. Archived ones that never sold
+            can be deleted for good (the API also refuses anything that appears in any order). */}
+        {p.status === 'archived' && !p.soldCount && <IconButton label="Delete permanently" tone="danger" onClick={() => void confirm({
+          title: 'Delete permanently',
+          message: <>Delete <b className="text-espresso">“{p.name}”</b> for good? Its photos and details are removed and this can’t be undone. Products that are in any customer order can’t be deleted.</>,
+          confirmLabel: 'Yes, delete it', icon: Trash2,
+        }).then((ok) => { if (ok) return deleteProduct(p.id) }).catch(() => undefined)}><Trash2 size={15} /></IconButton>}
         {p.status !== 'archived' && <IconButton label="Archive" tone="danger" onClick={() => void confirm({
           title: 'Archive product',
           message: <>Archive <b className="text-espresso">“{p.name}”</b>? It disappears from the website but keeps its order history. You can restore it later.</>,
