@@ -11,6 +11,7 @@ import { ArrowLeft, FileText, Image as ImageIcon, Pencil, Plus, Save, Search, Sl
 import { Badge, Empty, ErrorBox, Field, IconButton, Meta, PageHeader, Section, Spinner, StatStrip, StatusToggle, Switch, useConfirm, useToast, type Stat } from './ui'
 import { DataTable, type TableColumn } from './DataTable'
 import { SingleImage } from './ImageUploader'
+import { PickList } from './PickList'
 
 type Rec = Record<string, unknown>
 
@@ -18,6 +19,8 @@ export type FieldDef =
   | { key: string; label: string; type: 'text' | 'textarea' | 'number' | 'money' | 'bool' | 'datetime' | 'idlist'; hint?: string; required?: boolean; upper?: boolean }
   | { key: string; label: string; type: 'select'; options: [string, string][]; hint?: string; required?: boolean }
   | { key: string; label: string; type: 'image'; folder: string; hint?: string }
+  /** Choose records of another resource by name; holds their ids. */
+  | { key: string; label: string; type: 'picklist'; endpoint: string; hint?: string }
 
 /** Values a status column switches between, e.g. `{ on: 'published', off: 'draft', onLabel: 'Published', offLabel: 'Draft' }`. */
 export interface ToggleDef { on: unknown; off: unknown; onLabel: string; offLabel: string }
@@ -53,6 +56,7 @@ const toForm = (cfg: ResourceConfig, row: Rec): Rec => {
     if (f.type === 'money') out[f.key] = toRupees(v as number | null)
     else if (f.type === 'datetime') out[f.key] = v ? localInput(v as number) : ''
     else if (f.type === 'idlist') out[f.key] = Array.isArray(v) ? (v as string[]).join(', ') : ''
+    else if (f.type === 'picklist') out[f.key] = Array.isArray(v) ? v : []
     else out[f.key] = v ?? (f.type === 'bool' ? false : '')
   }
   return cfg.afterLoad ? cfg.afterLoad(out, row) : out
@@ -239,6 +243,7 @@ export function ResourceEditor({ cfg }: { cfg: ResourceConfig }) {
 
   const input = (f: FieldDef, wideCls = 'sm:col-span-2') => {
     const v = form[f.key]
+    if (f.type === 'picklist') return <div key={f.key} className={`min-w-0 ${wideCls}`}><PickList label={f.label} hint={f.hint} endpoint={f.endpoint} value={v as string[]} onChange={(ids) => set(f.key, ids)} /></div>
     const wide = f.type === 'textarea' || f.type === 'idlist'
     return (
       <Field key={f.key} label={f.label} hint={'hint' in f ? f.hint : undefined} className={wide ? wideCls : ''}>

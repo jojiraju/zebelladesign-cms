@@ -108,13 +108,53 @@ const coupons: ResourceConfig = {
   ],
 }
 
+const countOf = (v: unknown, one: string, many: string) => {
+  const n = Array.isArray(v) ? v.length : 0
+  return n ? [`${n} ${n === 1 ? one : many}`] : []
+}
+
+const offers: ResourceConfig = {
+  endpoint: '/api/admin/offers', path: '/offers', title: 'Offers', singular: 'Offer', permission: 'coupons:write',
+  description: 'Lower the price of whole categories, collections or chosen products. No code needed: the website shows the new price with the old one crossed out. If two offers cover a product, the lowest price is used.',
+  defaults: { name: '', type: 'percent', value: '', categoryIds: [], collectionIds: [], productIds: [], startsAt: '', endsAt: '', active: true },
+  // The form edits fixed amounts in rupees; the server stores paise.
+  beforeSave: (b) => {
+    const v = Number(b.value) || 0
+    if (b.type === 'percent' && (v < 1 || v > 99)) throw new Error('Percentage must be between 1 and 99.')
+    if (b.type === 'fixed' && v < 1) throw new Error('Enter an amount off above zero.')
+    if (![b.categoryIds, b.collectionIds, b.productIds].some((x) => Array.isArray(x) && x.length)) throw new Error('Choose at least one category, collection or product.')
+    return { ...b, value: b.type === 'fixed' ? Math.round(v * 100) : v }
+  },
+  afterLoad: (f, row) => (row.type === 'fixed' ? { ...f, value: Number(row.value) / 100 } : f),
+  fields: [
+    { key: 'name', label: 'Name', type: 'text', required: true, hint: 'For your own list, e.g. Christmas Sale. Customers see the new price, not this name.' },
+    { key: 'type', label: 'Type', type: 'select', options: [['percent', 'Percentage (%)'], ['fixed', 'Fixed amount (₹)']] },
+    { key: 'value', label: 'Discount (% or ₹)', type: 'number', required: true, hint: 'A fixed amount is taken off each piece. Percentages come out of the regular price.' },
+    { key: 'categoryIds', label: 'Categories', type: 'picklist', endpoint: '/api/admin/categories', hint: 'Every product in a ticked category gets the offer, including ones added later.' },
+    { key: 'collectionIds', label: 'Collections', type: 'picklist', endpoint: '/api/admin/collections', hint: 'Every product in a ticked collection gets the offer, including ones added later.' },
+    { key: 'productIds', label: 'Products', type: 'picklist', endpoint: '/api/admin/products', hint: 'Tick single products to add them to the offer.' },
+    { key: 'active', label: 'Active', type: 'bool' },
+    { key: 'startsAt', label: 'Starts', type: 'datetime', hint: 'Leave empty to start now.' },
+    { key: 'endsAt', label: 'Ends', type: 'datetime', hint: 'Leave empty to run until you switch it off.' },
+  ],
+  columns: [
+    { key: 'name', label: 'Name' },
+    { key: 'value', label: 'Discount', render: (v, r) => (r.type === 'percent' ? `${v}%` : formatINR(Number(v))) },
+    { key: 'categoryIds', label: 'Applies to', render: (_, r) => [...countOf(r.categoryIds, 'category', 'categories'), ...countOf(r.collectionIds, 'collection', 'collections'), ...countOf(r.productIds, 'product', 'products')].join(', ') || '—' },
+    { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol },
+    { key: 'active', label: 'Status', toggle: active },
+  ],
+}
+
 export const CategoriesPage = () => <ResourceManager cfg={category} />
 export const CollectionsPage = () => <ResourceManager cfg={collectionCfg} />
 export const AdvertisementsPage = () => <ResourceManager cfg={advertisements} />
 export const TestimonialsPage = () => <ResourceManager cfg={testimonials} />
 export const CouponsPage = () => <ResourceManager cfg={coupons} />
+export const OffersPage = () => <ResourceManager cfg={offers} />
 export const CategoryEditPage = () => <ResourceEditor cfg={category} />
 export const CollectionEditPage = () => <ResourceEditor cfg={collectionCfg} />
 export const AdvertisementEditPage = () => <ResourceEditor cfg={advertisements} />
 export const TestimonialEditPage = () => <ResourceEditor cfg={testimonials} />
 export const CouponEditPage = () => <ResourceEditor cfg={coupons} />
+export const OfferEditPage = () => <ResourceEditor cfg={offers} />

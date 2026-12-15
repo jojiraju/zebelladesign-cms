@@ -54,6 +54,8 @@ const SettingsPage = L(() => import("./pages/Settings"), "default")
 const CategoriesPage = L(() => import("./pages/resources"), "CategoriesPage")
 const CollectionsPage = L(() => import("./pages/resources"), "CollectionsPage")
 const CouponsPage = L(() => import("./pages/resources"), "CouponsPage")
+const OffersPage = L(() => import("./pages/resources"), "OffersPage")
+const OfferEditPage = L(() => import("./pages/resources"), "OfferEditPage")
 const BannersPage = lazy(() => import("./pages/Banners"))
 const AdvertisementsPage = L(() => import("./pages/resources"), "AdvertisementsPage")
 const AdvertisementEditPage = L(() => import("./pages/resources"), "AdvertisementEditPage")
@@ -219,6 +221,9 @@ export default function App() {
                 <Route path="inventory" element={<Need perm="inventory:write"><InventoryPage /></Need>} />
                 <Route path="inventory/:pid/adjust" element={<Need perm="inventory:write"><InventoryAdjustPage /></Need>} />
                 <Route path="inventory/:pid/history" element={<Need perm="inventory:write"><InventoryHistoryPage /></Need>} />
+                <Route path="offers" element={<Need perm="coupons:write"><OffersPage /></Need>} />
+                <Route path="offers/new" element={<Need perm="coupons:write"><OfferEditPage /></Need>} />
+                <Route path="offers/:id" element={<Need perm="coupons:write"><OfferEditPage /></Need>} />
                 <Route path="coupons" element={<Need perm="coupons:write"><CouponsPage /></Need>} />
                 <Route path="coupons/new" element={<Need perm="coupons:write"><CouponEditPage /></Need>} />
                 <Route path="coupons/:id" element={<Need perm="coupons:write"><CouponEditPage /></Need>} />
