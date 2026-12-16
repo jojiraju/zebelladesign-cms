@@ -20,7 +20,7 @@ export type FieldDef =
   | { key: string; label: string; type: 'select'; options: [string, string][]; hint?: string; required?: boolean }
   | { key: string; label: string; type: 'image'; folder: string; hint?: string }
   /** Choose records of another resource by name; holds their ids. */
-  | { key: string; label: string; type: 'picklist'; endpoint: string; hint?: string }
+  | { key: string; label: string; type: 'picklist'; endpoint: string; hint?: string; showIf?(form: Rec): boolean }
 
 /** Values a status column switches between, e.g. `{ on: 'published', off: 'draft', onLabel: 'Published', offLabel: 'Draft' }`. */
 export interface ToggleDef { on: unknown; off: unknown; onLabel: string; offLabel: string }
@@ -53,7 +53,7 @@ const toForm = (cfg: ResourceConfig, row: Rec): Rec => {
   const out: Rec = {}
   for (const f of cfg.fields) {
     const v = row[f.key]
-    if (f.type === 'money') out[f.key] = toRupees(v as number | null)
+    if (f.type === 'money') out[f.key] = toRupees((v as number) || null) // empty stays empty, never 0
     else if (f.type === 'datetime') out[f.key] = v ? localInput(v as number) : ''
     else if (f.type === 'idlist') out[f.key] = Array.isArray(v) ? (v as string[]).join(', ') : ''
     else if (f.type === 'picklist') out[f.key] = Array.isArray(v) ? v : []
@@ -243,6 +243,7 @@ export function ResourceEditor({ cfg }: { cfg: ResourceConfig }) {
 
   const input = (f: FieldDef, wideCls = 'sm:col-span-2') => {
     const v = form[f.key]
+    if (f.type === 'picklist' && f.showIf && !f.showIf(form)) return null
     if (f.type === 'picklist') return <div key={f.key} className={`min-w-0 ${wideCls}`}><PickList label={f.label} hint={f.hint} endpoint={f.endpoint} value={v as string[]} onChange={(ids) => set(f.key, ids)} /></div>
     const wide = f.type === 'textarea' || f.type === 'idlist'
     return (

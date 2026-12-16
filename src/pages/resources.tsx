@@ -74,18 +74,30 @@ const testimonials: ResourceConfig = {
   columns: [{ key: 'name', label: 'Customer' }, { key: 'verified', label: 'Verified', render: (v) => (v ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Unverified</Badge>) }, { key: 'status', label: 'Status', toggle: status }],
 }
 
+const countOf = (v: unknown, one: string, many: string) => {
+  const n = Array.isArray(v) ? v.length : 0
+  return n ? [`${n} ${n === 1 ? one : many}`] : []
+}
+const worksOn = (r: Record<string, unknown>) => [...countOf(r.categoryIds, 'category', 'categories'), ...countOf(r.collectionIds, 'collection', 'collections'), ...countOf(r.productIds, 'product', 'products')].join(', ')
+
+const onlyChosen = (f: Record<string, unknown>) => f.scope !== 'all'
+
 const coupons: ResourceConfig = {
   endpoint: '/api/admin/coupons', path: '/coupons', title: 'Coupons', singular: 'Coupon', permission: 'coupons:write',
   description: 'All validation and discount maths happens on the server at checkout.',
-  defaults: { code: '', type: 'percent', value: '', minOrder: '', maxDiscount: '', startsAt: '', endsAt: '', usageLimit: '', perUserLimit: '', productIds: [], collectionIds: [], active: true },
+  defaults: { code: '', type: 'percent', value: '', minOrder: '', maxDiscount: '', startsAt: '', endsAt: '', usageLimit: '', perUserLimit: '', scope: 'chosen', categoryIds: [], collectionIds: [], productIds: [], active: true },
   // The form edits fixed discounts in rupees; the server engine stores/reads paise.
   beforeSave: (b) => {
     const v = Number(b.value) || 0
     if (b.type === 'percent' && (v <= 0 || v > 100)) throw new Error('Percentage must be between 1 and 100.')
     if (b.type === 'fixed' && v <= 0) throw new Error('Enter a fixed discount above zero.')
-    return { ...b, value: b.type === 'fixed' ? Math.round(v * 100) : v }
+    const { scope, ...body } = b
+    if (scope === 'all') Object.assign(body, { categoryIds: [], collectionIds: [], productIds: [] })
+    else if (!worksOn(body)) throw new Error('Choose at least one category, collection or product, or set “Works on” to the whole shop.')
+    return { ...body, value: b.type === 'fixed' ? Math.round(v * 100) : v }
   },
-  afterLoad: (f, row) => (row.type === 'fixed' ? { ...f, value: Number(row.value) / 100 } : f),
+  // `scope` exists only in this form: the server treats a coupon with nothing chosen as a whole-shop one.
+  afterLoad: (f, row) => ({ ...f, scope: row.id && !worksOn(row) ? 'all' : 'chosen', ...(row.type === 'fixed' ? { value: Number(row.value) / 100 } : {}) }),
   fields: [
     { key: 'code', label: 'Code', type: 'text', required: true, upper: true },
     { key: 'type', label: 'Type', type: 'select', options: [['percent', 'Percentage (%)'], ['fixed', 'Fixed amount (₹)']] },
@@ -96,21 +108,19 @@ const coupons: ResourceConfig = {
     { key: 'endsAt', label: 'Ends', type: 'datetime' },
     { key: 'usageLimit', label: 'Total usage limit', type: 'number' },
     { key: 'perUserLimit', label: 'Per-customer limit', type: 'number' },
-    { key: 'productIds', label: 'Restrict to product IDs', type: 'idlist', hint: 'Comma-separated. Leave empty for all products.' },
-    { key: 'collectionIds', label: 'Restrict to collection IDs', type: 'idlist', hint: 'Comma-separated. Leave empty for all.' },
+    { key: 'scope', label: 'Works on', type: 'select', options: [['chosen', 'Only what I tick below'], ['all', 'The whole shop']], hint: 'Other items in the bag stay at their normal price.' },
+    { key: 'categoryIds', label: 'Categories', type: 'picklist', endpoint: '/api/admin/categories', showIf: onlyChosen, hint: 'The coupon works on every product in a ticked category, including ones added later.' },
+    { key: 'collectionIds', label: 'Collections', type: 'picklist', endpoint: '/api/admin/collections', showIf: onlyChosen, hint: 'The coupon also works on every product in a ticked collection.' },
+    { key: 'productIds', label: 'Products', type: 'picklist', endpoint: '/api/admin/products', showIf: onlyChosen, hint: 'Tick single products to add them.' },
     { key: 'active', label: 'Active', type: 'bool' },
   ],
   columns: [
     { key: 'code', label: 'Code' },
     { key: 'value', label: 'Discount', render: (v, r) => (r.type === 'percent' ? `${v}%` : formatINR(Number(v))) },
+    { key: 'categoryIds', label: 'Works on', render: (_, r) => worksOn(r) || 'Whole shop' },
     { key: 'usedCount', label: 'Used' }, { key: 'endsAt', label: 'Ends', render: dateCol },
     { key: 'active', label: 'Status', toggle: active },
   ],
-}
-
-const countOf = (v: unknown, one: string, many: string) => {
-  const n = Array.isArray(v) ? v.length : 0
-  return n ? [`${n} ${n === 1 ? one : many}`] : []
 }
 
 const offers: ResourceConfig = {
@@ -140,7 +150,7 @@ const offers: ResourceConfig = {
   columns: [
     { key: 'name', label: 'Name' },
     { key: 'value', label: 'Discount', render: (v, r) => (r.type === 'percent' ? `${v}%` : formatINR(Number(v))) },
-    { key: 'categoryIds', label: 'Applies to', render: (_, r) => [...countOf(r.categoryIds, 'category', 'categories'), ...countOf(r.collectionIds, 'collection', 'collections'), ...countOf(r.productIds, 'product', 'products')].join(', ') || '—' },
+    { key: 'categoryIds', label: 'Applies to', render: (_, r) => worksOn(r) || '—' },
     { key: 'startsAt', label: 'Starts', render: dateCol }, { key: 'endsAt', label: 'Ends', render: dateCol },
     { key: 'active', label: 'Status', toggle: active },
   ],
