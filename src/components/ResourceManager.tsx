@@ -89,7 +89,6 @@ function resourceStats(cfg: ResourceConfig, rows: Rec[]): Stat[] {
   if (has('visible')) out.push({ label: 'Visible', value: rows.filter((r) => r.visible).length, hint: `${rows.filter((r) => !r.visible).length} hidden`, tone: 'ok' })
   if (has('featured')) out.push({ label: 'Featured', value: rows.filter((r) => r.featured).length, tone: 'warn' })
   if (has('status')) out.push({ label: 'Published', value: rows.filter((r) => r.status === 'published').length, hint: `${rows.filter((r) => r.status !== 'published').length} drafts`, tone: 'ok' })
-  if (has('verified')) out.push({ label: 'Verified', value: rows.filter((r) => r.verified).length, tone: 'warn' })
   if (has('active')) out.push({ label: 'Active', value: rows.filter((r) => r.active).length, hint: `${rows.filter((r) => !r.active).length} inactive`, tone: 'ok' })
   if (has('endsAt')) out.push({ label: 'Running now', value: rows.filter((r) => (!r.startsAt || Number(r.startsAt) <= now) && (!r.endsAt || Number(r.endsAt) > now) && (r.active ?? r.status === 'published')).length, hint: 'Inside their dates' })
   if (rows.some((r) => typeof r.usedCount === 'number')) out.push({ label: 'Times used', value: rows.reduce((n, r) => n + (Number(r.usedCount) || 0), 0) })

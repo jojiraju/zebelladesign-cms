@@ -41,7 +41,7 @@ export default function ContentPage() {
           </Section>
 
           <Section title="Editorial statement" icon={Quote} tone="emerald">
-            <Field label="Shown beside the 3D emblem (and as a quote if there are no verified testimonials)"><input className="field" value={d.editorialMessage ?? ''} onChange={(e) => set('editorialMessage', e.target.value)} /></Field>
+            <Field label="Shown beside the 3D emblem (and as a quote if there are no testimonials)"><input className="field" value={d.editorialMessage ?? ''} onChange={(e) => set('editorialMessage', e.target.value)} /></Field>
           </Section>
         </>
       )}

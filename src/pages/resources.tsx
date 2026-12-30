@@ -1,4 +1,3 @@
-import { Badge } from '../components/ui'
 import { ResourceEditor, ResourceManager, dateCol, type ResourceConfig, type ToggleDef } from '../components/ResourceManager'
 import { formatINR } from '../lib/util'
 
@@ -62,16 +61,15 @@ const advertisements: ResourceConfig = {
 
 const testimonials: ResourceConfig = {
   endpoint: '/api/admin/testimonials', path: '/testimonials', title: 'Testimonials', singular: 'Testimonial', permission: 'content:write',
-  description: 'Only add genuine reviews from real customers. Unverified testimonials are never shown on the storefront.',
-  defaults: { name: '', location: '', quote: '', verified: false, status: 'draft' },
+  description: 'Every published review shows on the homepage. Only add genuine reviews from real customers.',
+  defaults: { name: '', location: '', quote: '', status: 'published' },
   fields: [
     { key: 'name', label: 'Customer name', type: 'text', required: true },
     { key: 'location', label: 'City (optional)', type: 'text' },
     { key: 'quote', label: 'Review', type: 'textarea', required: true },
-    { key: 'verified', label: 'I have verified this is from a real purchasing customer', type: 'bool' },
     { key: 'status', label: 'Status', type: 'select', options: [['draft', 'Draft'], ['published', 'Published']] },
   ],
-  columns: [{ key: 'name', label: 'Customer' }, { key: 'verified', label: 'Verified', render: (v) => (v ? <Badge tone="ok">Verified</Badge> : <Badge tone="warn">Unverified</Badge>) }, { key: 'status', label: 'Status', toggle: status }],
+  columns: [{ key: 'name', label: 'Customer' }, { key: 'status', label: 'Status', toggle: status }],
 }
 
 const countOf = (v: unknown, one: string, many: string) => {
