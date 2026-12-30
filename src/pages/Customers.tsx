@@ -9,7 +9,7 @@ import { DataTable, type TableColumn } from '../components/DataTable'
 import { Select } from '../components/Select'
 import type { Order } from './Orders'
 
-interface Customer { uid: string; email: string | null; name: string | null; verified: boolean; createdAt: string; lastSignIn: string; role: string | null }
+interface Customer { uid: string; email: string | null; name: string | null; createdAt: string; lastSignIn: string; role: string | null }
 
 const day = (s?: string) => (s ? new Date(s).toLocaleDateString('en-IN') : '—')
 const Avatar = ({ c, size = 9 }: { c: Customer; size?: number }) => (
@@ -53,7 +53,7 @@ export default function CustomersPage() {
     { id: 'name', name: 'Customer', sortable: true, selector: (c) => c.name ?? c.email ?? '', grow: 2, minWidth: '220px', cell: (c) => (
       <div className="flex min-w-0 items-center gap-3">
         <Avatar c={c} />
-        <div className="min-w-0"><p className="truncate font-medium">{c.name ?? '—'}</p><p className="truncate text-xs text-taupe-deep">{c.email}{c.verified ? '' : ' (unverified)'}</p></div>
+        <div className="min-w-0"><p className="truncate font-medium">{c.name ?? '—'}</p><p className="truncate text-xs text-taupe-deep">{c.email}</p></div>
       </div>) },
     { id: 'joined', name: 'Joined', sortable: true, selector: (c) => (c.createdAt ? Date.parse(c.createdAt) : 0), minWidth: '120px', cell: (c) => day(c.createdAt) },
     { id: 'last', name: 'Last sign-in', sortable: true, selector: (c) => (c.lastSignIn ? Date.parse(c.lastSignIn) : 0), minWidth: '120px', cell: (c) => day(c.lastSignIn) },
@@ -68,7 +68,6 @@ export default function CustomersPage() {
       {err && <ErrorBox message={err} />}
       {rows && <StatStrip stats={[
         { label: q ? 'Matching accounts' : 'Accounts', value: rows.length, tone: 'brand' },
-        { label: 'Verified email', value: rows.filter((c) => c.verified).length, hint: `${rows.filter((c) => !c.verified).length} unverified`, tone: 'ok' },
         { label: 'Joined this month', value: rows.filter((c) => c.createdAt && Date.parse(c.createdAt) >= monthStart).length },
         { label: 'Staff', value: rows.filter((c) => c.role).length, hint: 'Admin, editor or fulfilment', tone: 'warn' },
       ]} />}
@@ -132,7 +131,6 @@ export function CustomerDetailPage() {
               <p className="truncate font-serif text-2xl text-white">{name ?? '—'}</p>
               <p className="truncate text-sm text-ivory/70">{email}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {c && <Badge tone={c.verified ? 'ok' : 'warn'}>{c.verified ? 'Verified' : 'Unverified'}</Badge>}
                 <Badge tone={c?.role ? 'brand' : 'neutral'}>{c?.role ?? 'customer'}</Badge>
               </div>
             </div>
